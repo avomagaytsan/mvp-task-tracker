@@ -81,10 +81,10 @@ function Index() {
         <DialogContent>
           <DialogHeader><DialogTitle>Новое письмо</DialogTitle></DialogHeader>
           {draft && (
-            <form id="letter-form" className="grid gap-4" onSubmit={(ev) => { ev.preventDefault(); if (draft.project_id && draft.subject.trim()) save.mutate(draft); }}>
+            <form id="letter-form" className="grid min-w-0 gap-4" onSubmit={(ev) => { ev.preventDefault(); if (draft.project_id && draft.subject.trim()) save.mutate(draft); }}>
               <div className="grid gap-2">
                 <Label htmlFor="letter-project">Проект</Label>
-                <select id="letter-project" required value={draft.project_id} onChange={(e) => setDraft({ ...draft, project_id: e.target.value })} className="h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs">
+                <select id="letter-project" required value={draft.project_id} onChange={(e) => setDraft({ ...draft, project_id: e.target.value })} className="h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs">
                   <option value="" disabled>Выберите проект</option>
                   {(projects.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.short_name ? `${p.short_name} — ${p.name}` : p.name}</option>)}
                 </select>
