@@ -1,0 +1,20 @@
+ALTER TABLE public.letters ADD COLUMN is_demo boolean NOT NULL DEFAULT false;
+ALTER TABLE public.employees ADD COLUMN is_demo boolean NOT NULL DEFAULT false;
+ALTER TABLE public.projects ADD COLUMN is_demo boolean NOT NULL DEFAULT false;
+CREATE OR REPLACE FUNCTION public.letters_assignee_guard()
+ RETURNS trigger LANGUAGE plpgsql SET search_path TO 'public'
+AS $function$
+BEGIN
+  IF auth.role() = 'service_role' OR private.has_role(auth.uid(), 'manager') THEN RETURN NEW; END IF;
+  IF TG_OP = 'INSERT' THEN
+    RAISE EXCEPTION 'Only a manager can create letters' USING ERRCODE = '42501';
+  END IF;
+  IF NEW.project_id IS DISTINCT FROM OLD.project_id OR NEW.subject IS DISTINCT FROM OLD.subject
+     OR NEW.launch_date IS DISTINCT FROM OLD.launch_date OR NEW.assignee_id IS DISTINCT FROM OLD.assignee_id
+     OR NEW.suggested_assignee_id IS DISTINCT FROM OLD.suggested_assignee_id OR NEW.vlast_rf IS DISTINCT FROM OLD.vlast_rf
+     OR NEW.is_demo IS DISTINCT FROM OLD.is_demo
+     OR NEW.created_at IS DISTINCT FROM OLD.created_at OR NEW.id IS DISTINCT FROM OLD.id THEN
+    RAISE EXCEPTION 'Employees can change only status and comment' USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END $function$;

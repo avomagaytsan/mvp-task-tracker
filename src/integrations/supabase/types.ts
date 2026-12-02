@@ -18,6 +18,7 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          is_demo: boolean
           name: string
           position: number
           role: string
@@ -29,6 +30,7 @@ export type Database = {
         Insert: {
           created_at?: string
           id?: string
+          is_demo?: boolean
           name: string
           position?: number
           role?: string
@@ -39,6 +41,7 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
+          is_demo?: boolean
           name?: string
           position?: number
           role?: string
@@ -54,6 +57,7 @@ export type Database = {
           comment: string
           created_at: string
           id: string
+          is_demo: boolean
           launch_date: string | null
           project_id: string | null
           status: string
@@ -68,6 +72,7 @@ export type Database = {
           comment?: string
           created_at?: string
           id?: string
+          is_demo?: boolean
           launch_date?: string | null
           project_id?: string | null
           status?: string
@@ -81,6 +86,7 @@ export type Database = {
           comment?: string
           created_at?: string
           id?: string
+          is_demo?: boolean
           launch_date?: string | null
           project_id?: string | null
           status?: string
@@ -160,6 +166,7 @@ export type Database = {
           date_from: string | null
           date_to: string | null
           id: string
+          is_demo: boolean
           name: string
           short_name: string
           updated_at: string
@@ -171,6 +178,7 @@ export type Database = {
           date_from?: string | null
           date_to?: string | null
           id?: string
+          is_demo?: boolean
           name: string
           short_name?: string
           updated_at?: string
@@ -181,6 +189,7 @@ export type Database = {
           date_from?: string | null
           date_to?: string | null
           id?: string
+          is_demo?: boolean
           name?: string
           short_name?: string
           updated_at?: string
