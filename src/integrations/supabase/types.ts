@@ -60,6 +60,7 @@ export type Database = {
           subject: string
           suggested_assignee_id: string | null
           updated_at: string
+          vlast_rf: boolean | null
         }
         ComputedFields: never
         Insert: {
@@ -73,6 +74,7 @@ export type Database = {
           subject: string
           suggested_assignee_id?: string | null
           updated_at?: string
+          vlast_rf?: boolean | null
         }
         Update: {
           assignee_id?: string | null
@@ -85,6 +87,7 @@ export type Database = {
           subject?: string
           suggested_assignee_id?: string | null
           updated_at?: string
+          vlast_rf?: boolean | null
         }
         Relationships: [
           {

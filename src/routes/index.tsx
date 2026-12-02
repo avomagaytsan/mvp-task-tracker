@@ -25,8 +25,8 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
-type Letter = { id: string; subject: string; status: string; assignee_id: string | null; employees: { name: string } | null; launch_date: string | null; comment: string; project_id: string | null; projects: { name: string; short_name: string } | null };
-type Draft = { touched?: boolean; suggested_id?: string | null; id?: string; orig_date?: string; status: string; assignee_id: string; project_id: string; subject: string; launch_date: string; comment: string };
+type Letter = { id: string; subject: string; status: string; assignee_id: string | null; employees: { name: string } | null; launch_date: string | null; comment: string; vlast_rf: boolean | null; project_id: string | null; projects: { name: string; short_name: string } | null };
+type Draft = { touched?: boolean; suggested_id?: string | null; id?: string; orig_date?: string; status: string; assignee_id: string; project_id: string; subject: string; launch_date: string; comment: string; vlast: string };
 const MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
 const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 type Errs = Partial<Record<"project" | "subject" | "date", string | undefined>>;
@@ -47,7 +47,7 @@ function Index() {
   const letters = useQuery({
     queryKey: ["letters"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("letters").select("id, subject, status, assignee_id, launch_date, comment, project_id, projects(name, short_name), employees!letters_assignee_id_fkey(name)").order("launch_date", { nullsFirst: false }).order("created_at");
+      const { data, error } = await supabase.from("letters").select("id, subject, status, assignee_id, launch_date, comment, vlast_rf, project_id, projects(name, short_name), employees!letters_assignee_id_fkey(name)").order("launch_date", { nullsFirst: false }).order("created_at");
       if (error) throw error;
       return data as Letter[];
     },
@@ -84,7 +84,7 @@ function Index() {
   const statuses = (weightsQ.data ?? []).map((w) => w.status);
   const save = useMutation({
     mutationFn: async (d: Draft) => {
-      const row: { status: string; assignee_id?: string | null; suggested_assignee_id?: string | null; project_id: string; subject: string; launch_date: string | null; comment: string } = { status: d.status, project_id: d.project_id, subject: d.subject.trim(), launch_date: d.launch_date || null, comment: d.comment.trim() };
+      const row: { status: string; assignee_id?: string | null; suggested_assignee_id?: string | null; project_id: string; subject: string; launch_date: string | null; comment: string; vlast_rf: boolean | null } = { status: d.status, project_id: d.project_id, subject: d.subject.trim(), launch_date: d.launch_date || null, comment: d.comment.trim(), vlast_rf: d.vlast === "" ? null : d.vlast === "yes" };
       if (isManager) row.assignee_id = d.assignee_id || null;
       if (!d.id) row.suggested_assignee_id = d.suggested_id ?? null;
       const { error } = d.id ? await supabase.from("letters").update(row).eq("id", d.id) : await supabase.from("letters").insert(row);
@@ -96,7 +96,7 @@ function Index() {
     },
   });
   const quick = useMutation({
-    mutationFn: async ({ id, patch }: { id: string; patch: { status?: string; comment?: string; assignee_id?: string | null } }) => {
+    mutationFn: async ({ id, patch }: { id: string; patch: { status?: string; comment?: string; vlast_rf?: boolean | null; assignee_id?: string | null } }) => {
       const { error } = await supabase.from("letters").update(patch).eq("id", id);
       if (error) throw error;
     },
@@ -133,7 +133,7 @@ function Index() {
     <main className="mx-auto max-w-6xl px-4 py-10">
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold text-foreground">Задачи</h1>
-        <Button onClick={() => { save.reset(); setErrs({}); setDraft({ status: "Проект", assignee_id: "", project_id: "", subject: "", launch_date: "", comment: "" }); }}>Новое письмо</Button>
+        <Button onClick={() => { save.reset(); setErrs({}); setDraft({ status: "Проект", assignee_id: "", project_id: "", subject: "", launch_date: "", comment: "", vlast: "" }); }}>Новое письмо</Button>
       </div>
       <div className="mt-6 flex flex-wrap items-center gap-2">
         <select aria-label="Фильтр по проекту" value={fProject} onChange={(e) => setFProject(e.target.value)} className={sel}>
@@ -160,12 +160,12 @@ function Index() {
           : data.length === 0 ? <p className="p-12 text-center text-muted-foreground">Писем пока нет</p>
           : (
           <div className="overflow-x-auto">
-          <table className="w-full min-w-[900px] text-sm">
+          <table className="w-full min-w-[980px] text-sm">
             <thead className="bg-muted/50 text-left text-muted-foreground">
-              <tr>{["Проект", "Тема", "Статус", "Исполнитель", "Срок", "Комментарий", ""].map((h, i) => <th key={i} className="px-3 py-2 font-medium">{h}</th>)}</tr>
+              <tr>{["Проект", "Тема", "Статус", "Исполнитель", "Срок", "Власть РФ", "Комментарий", ""].map((h, i) => <th key={i} className="px-3 py-2 font-medium">{h}</th>)}</tr>
             </thead>
             <tbody>
-              {shown.length === 0 ? <tr><td colSpan={7} className="p-8 text-center text-muted-foreground">Нет писем по выбранным фильтрам</td></tr> : shown.map((l) => (
+              {shown.length === 0 ? <tr><td colSpan={8} className="p-8 text-center text-muted-foreground">Нет писем по выбранным фильтрам</td></tr> : shown.map((l) => (
                 <tr key={l.id} className="border-t border-border align-middle">
                   <td className="px-3 py-2">{l.projects ? <span title={l.projects.name} className="rounded-sm border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] font-medium uppercase tracking-wide text-foreground">{l.projects.short_name || l.projects.name}</span> : "—"}</td>
                   <td className="px-3 py-2 font-medium text-foreground">{l.subject}</td>
@@ -181,8 +181,9 @@ function Index() {
                     </select>
                   ) : l.employees?.name ?? <span className="text-muted-foreground">Не назначен</span>}</td>
                   <td className="whitespace-nowrap px-3 py-2 tabular-nums">{l.launch_date ? fmt(l.launch_date) : <span className="text-muted-foreground">—</span>}</td>
+                  <td className="px-3 py-2"><select aria-label={`Власть РФ для письма «${l.subject}»`} value={l.vlast_rf == null ? "" : l.vlast_rf ? "yes" : "no"} onChange={(e) => quick.mutate({ id: l.id, patch: { vlast_rf: e.target.value === "" ? null : e.target.value === "yes" } })} className="h-8 w-20 cursor-pointer rounded-md border border-transparent bg-transparent px-1.5 text-sm hover:border-input focus:border-input focus:outline-hidden"><option value="">—</option><option value="yes">Да</option><option value="no">Нет</option></select></td>
                   <td className="px-3 py-2"><textarea aria-label={`Комментарий к письму «${l.subject}»`} key={l.comment} defaultValue={l.comment} rows={Math.max(1, l.comment.split("\n").length)} placeholder="Добавить…" onBlur={(e) => { const v = e.target.value.trim(); if (v !== l.comment) quick.mutate({ id: l.id, patch: { comment: v } }); }} className="w-56 resize-y rounded border border-transparent bg-transparent px-1.5 py-1 text-sm text-muted-foreground hover:border-input focus:border-input focus:bg-background focus:text-foreground focus:outline-hidden" /></td>
-                  <td className="px-3 py-2 text-right"><Button variant="outline" size="sm" onClick={() => { save.reset(); remove.reset(); setErrs({}); setDraft({ id: l.id, orig_date: l.launch_date ?? "", status: l.status, assignee_id: l.assignee_id ?? "", project_id: l.project_id ?? "", subject: l.subject, launch_date: l.launch_date ?? "", comment: l.comment }); }}>Изменить</Button></td>
+                  <td className="px-3 py-2 text-right"><Button variant="outline" size="sm" onClick={() => { save.reset(); remove.reset(); setErrs({}); setDraft({ id: l.id, orig_date: l.launch_date ?? "", status: l.status, assignee_id: l.assignee_id ?? "", project_id: l.project_id ?? "", subject: l.subject, launch_date: l.launch_date ?? "", comment: l.comment, vlast: l.vlast_rf == null ? "" : l.vlast_rf ? "yes" : "no" }); }}>Изменить</Button></td>
                 </tr>
               ))}
             </tbody>
@@ -211,6 +212,7 @@ function Index() {
                   {statuses.map((s) => <option key={s} value={s}>{s}</option>)}
                 </select>
               </div>
+              <div className="grid gap-2"><Label htmlFor="letter-vlast">Власть РФ</Label><select id="letter-vlast" value={draft.vlast} onChange={(e) => setDraft({ ...draft, vlast: e.target.value })} className="h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs"><option value="">Не указано</option><option value="yes">Да</option><option value="no">Нет</option></select></div>
               <div className="grid gap-2"><Label htmlFor="letter-comment">Комментарий</Label><Textarea id="letter-comment" rows={3} value={draft.comment} onChange={(e) => setDraft({ ...draft, comment: e.target.value })} /></div>
               {pick && (
                 <section className="grid gap-3 rounded-md border border-border bg-muted/40 p-3 text-sm" aria-label="Предложенный исполнитель">
