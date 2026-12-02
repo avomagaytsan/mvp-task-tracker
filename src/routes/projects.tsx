@@ -59,7 +59,7 @@ function ProjectsPage() {
         <h1 className="text-2xl font-semibold text-foreground">Проекты</h1>
         <Button onClick={() => setDraft({ name: "", short_name: "", city: "", date_from: "", date_to: "" })}>Добавить проект</Button>
       </div>
-      <div className="mt-6 rounded-lg border border-border">
+      <div className="mt-6 rounded-2xl border border-border bg-card shadow-soft">
         {isLoading ? <p className="p-8 text-center text-muted-foreground">Загрузка…</p>
           : error ? <p className="p-8 text-center text-destructive">Не удалось загрузить список</p>
           : data.length === 0 ? <p className="p-12 text-center text-muted-foreground">Проектов пока нет</p>

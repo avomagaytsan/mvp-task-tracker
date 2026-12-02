@@ -147,7 +147,7 @@ function Index() {
         </select>
         {(fProject || fEmp || fStatus) && <Button variant="ghost" onClick={() => { setFProject(""); setFEmp(""); setFStatus(""); }}>Сбросить</Button>}
       </div>
-            <div className="mt-3 rounded-lg border border-border">
+            <div className="mt-3 rounded-2xl border border-border bg-card shadow-soft">
         {letters.isLoading ? <p className="p-8 text-center text-muted-foreground">Загрузка…</p>
           : letters.error ? <p className="p-8 text-center text-destructive">Не удалось загрузить письма</p>
           : data.length === 0 ? <p className="p-12 text-center text-muted-foreground">Писем пока нет</p>

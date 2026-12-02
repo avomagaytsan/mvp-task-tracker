@@ -1,47 +1,36 @@
 import { Link } from "@tanstack/react-router";
 import { SignOutButton } from "./auth-gate";
 
+const items = [
+  { to: "/", label: "Задачи", exact: true },
+  { to: "/employees", label: "Сотрудники" },
+  { to: "/projects", label: "Проекты" },
+  { to: "/settings", label: "Настройки" },
+] as const;
+
 export function SiteHeader() {
   return (
-    <header className="border-b border-border bg-card">
+    <header className="sticky top-0 z-30 border-b border-border/70 bg-background/75 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4">
-        <Link to="/" className="flex min-w-0 items-center gap-2">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary text-sm font-bold text-primary-foreground">
+        <Link to="/" className="flex min-w-0 items-center gap-2.5">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-primary text-base font-bold text-primary-foreground shadow-soft">
             @
           </span>
-          <span className="truncate font-semibold text-foreground">Трекер рассылок</span>
+          <span className="truncate font-display text-base font-semibold text-foreground">Трекер рассылок</span>
         </Link>
-        <nav className="flex items-center gap-4 text-sm">
-          <Link
-            to="/"
-            className="text-muted-foreground transition-colors hover:text-foreground"
-            activeOptions={{ exact: true }}
-            activeProps={{ className: "text-foreground font-medium" }}
-          >
-            Задачи
-          </Link>
-          <Link
-            to="/employees"
-            className="text-muted-foreground transition-colors hover:text-foreground"
-            activeProps={{ className: "text-foreground font-medium" }}
-          >
-            Сотрудники
-          </Link>
-          <Link
-            to="/projects"
-            className="text-muted-foreground transition-colors hover:text-foreground"
-            activeProps={{ className: "text-foreground font-medium" }}
-          >
-            Проекты
-          </Link>
-          <Link
-            to="/settings"
-            className="text-muted-foreground transition-colors hover:text-foreground"
-            activeProps={{ className: "text-foreground font-medium" }}
-          >
-            Настройки
-          </Link>
-          <SignOutButton />
+        <nav className="flex items-center gap-1 overflow-x-auto text-sm">
+          {items.map((i) => (
+            <Link
+              key={i.to}
+              to={i.to}
+              activeOptions={{ exact: "exact" in i }}
+              className="rounded-full px-3 py-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+              activeProps={{ className: "bg-card text-foreground font-semibold shadow-soft" }}
+            >
+              {i.label}
+            </Link>
+          ))}
+          <span className="ml-2 shrink-0"><SignOutButton /></span>
         </nav>
       </div>
     </header>
