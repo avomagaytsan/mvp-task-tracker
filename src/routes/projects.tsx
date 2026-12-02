@@ -14,8 +14,22 @@ export const Route = createFileRoute("/projects")({
 
 type Project = { id: string; name: string; short_name: string; city: string; date_from: string | null; date_to: string | null };
 type Draft = { id?: string; name: string; short_name: string; city: string; date_from: string; date_to: string };
-const fmt = (d: string | null) => (d ? new Date(d + "T00:00:00").toLocaleDateString("ru-RU") : "");
-const period = (p: Project) => (p.date_from || p.date_to ? `${p.date_from ? "с " + fmt(p.date_from) : ""}${p.date_to ? " по " + fmt(p.date_to) : ""}`.trim() : "");
+const MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
+const parts = (d: string) => { const [y, m, day] = d.split("-").map(Number); return { y, m, day }; };
+const yr = (y: number) => (y === new Date().getFullYear() ? "" : ` ${y}`);
+const one = (d: string) => { const x = parts(d); return `${x.day} ${MONTHS[x.m - 1]}${yr(x.y)}`; };
+const period = (p: Project) => {
+  if (p.date_from && p.date_to) {
+    const a = parts(p.date_from), b = parts(p.date_to);
+    if (p.date_from === p.date_to) return one(p.date_from);
+    if (a.y === b.y && a.m === b.m) return `${a.day}–${b.day} ${MONTHS[b.m - 1]}${yr(b.y)}`;
+    if (a.y === b.y) return `${a.day} ${MONTHS[a.m - 1]} – ${b.day} ${MONTHS[b.m - 1]}${yr(b.y)}`;
+    return `${one(p.date_from)} – ${one(p.date_to)}`;
+  }
+  if (p.date_from) return `с ${one(p.date_from)}`;
+  if (p.date_to) return `по ${one(p.date_to)}`;
+  return "";
+};
 
 function ProjectsPage() {
   const qc = useQueryClient();
