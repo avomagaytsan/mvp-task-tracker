@@ -87,6 +87,11 @@ function Index() {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["letters"] }); setDraft(null); },
   });
   const data = letters.data ?? [];
+  const [fProject, setFProject] = useState("");
+  const [fEmp, setFEmp] = useState("");
+  const [fStatus, setFStatus] = useState("");
+  const shown = data.filter((l) => (!fProject || l.project_id === fProject) && (!fEmp || (fEmp === "none" ? !l.assignee_id : l.assignee_id === fEmp)) && (!fStatus || l.status === fStatus));
+  const sel = "h-9 min-w-0 rounded-md border border-input bg-background px-3 text-sm shadow-xs";
   const ready = !!draft && !!draft.project_id && !!draft.subject.trim();
   const pick = draft && ready && staff.data ? suggestAssignee({
     employees: staff.data.employees, vacations: staff.data.vacations, letters: data,
@@ -98,25 +103,49 @@ function Index() {
     <main className="mx-auto max-w-6xl px-4 py-10">
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold text-foreground">Задачи</h1>
-        <Button onClick={() => { save.reset(); setDraft({ status: "Проект", assignee_id: "", project_id: "", subject: "", launch_date: "", comment: "" }); }}>Новое письмо</Button>
+        <Button onClick={() => { save.reset(); setDraft({ status: "Макет", assignee_id: "", project_id: "", subject: "", launch_date: "", comment: "" }); }}>Новое письмо</Button>
       </div>
-      <div className="mt-6 rounded-lg border border-border">
+      <div className="mt-6 flex flex-wrap gap-2">
+        <select aria-label="Фильтр по проекту" value={fProject} onChange={(e) => setFProject(e.target.value)} className={sel}>
+          <option value="">Все проекты</option>
+          {(projects.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.short_name || p.name}</option>)}
+        </select>
+        <select aria-label="Фильтр по сотруднику" value={fEmp} onChange={(e) => setFEmp(e.target.value)} className={sel}>
+          <option value="">Все сотрудники</option>
+          <option value="none">Не назначен</option>
+          {(staff.data?.employees ?? []).map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+        </select>
+        <select aria-label="Фильтр по статусу" value={fStatus} onChange={(e) => setFStatus(e.target.value)} className={sel}>
+          <option value="">Все статусы</option>
+          {statuses.map((s) => <option key={s} value={s}>{s}</option>)}
+        </select>
+        {(fProject || fEmp || fStatus) && <Button variant="ghost" onClick={() => { setFProject(""); setFEmp(""); setFStatus(""); }}>Сбросить</Button>}
+      </div>
+      <div className="mt-3 rounded-lg border border-border">
         {letters.isLoading ? <p className="p-8 text-center text-muted-foreground">Загрузка…</p>
           : letters.error ? <p className="p-8 text-center text-destructive">Не удалось загрузить письма</p>
           : data.length === 0 ? <p className="p-12 text-center text-muted-foreground">Писем пока нет</p>
           : (
-          <ul>
-            {data.map((l, i) => (
-              <li key={l.id} className={`grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4 p-3 ${i ? "border-t border-border" : ""}`}>
-                <div className="min-w-0">
-                <div className="font-medium text-foreground">{l.projects && <span className="mr-2 rounded bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">{l.projects.short_name || l.projects.name}</span>}{l.subject}<StatusBadge status={l.status} className="ml-2" /></div>
-                <div className="text-sm text-muted-foreground">{[l.launch_date ? `Запуск ${fmt(l.launch_date)}` : "Срок не указан", l.employees ? `Исполнитель: ${l.employees.name}` : "Исполнитель не назначен"].join(" · ")}</div>
-                {l.comment && <p className="mt-1 whitespace-pre-line text-sm text-muted-foreground">{l.comment}</p>}
-                </div>
-                <Button variant="outline" size="sm" onClick={() => { save.reset(); remove.reset(); setDraft({ id: l.id, status: l.status, assignee_id: l.assignee_id ?? "", project_id: l.project_id ?? "", subject: l.subject, launch_date: l.launch_date ?? "", comment: l.comment }); }}>Изменить</Button>
-              </li>
-            ))}
-          </ul>
+          <div className="overflow-x-auto">
+          <table className="w-full min-w-[900px] text-sm">
+            <thead className="bg-muted/50 text-left text-muted-foreground">
+              <tr>{["Проект", "Тема", "Статус", "Исполнитель", "Срок", "Комментарий", ""].map((h, i) => <th key={i} className="px-3 py-2 font-medium">{h}</th>)}</tr>
+            </thead>
+            <tbody>
+              {shown.length === 0 ? <tr><td colSpan={7} className="p-8 text-center text-muted-foreground">Нет писем по выбранным фильтрам</td></tr> : shown.map((l) => (
+                <tr key={l.id} className="border-t border-border align-top">
+                  <td className="px-3 py-2">{l.projects ? <span title={l.projects.name} className="rounded bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">{l.projects.short_name || l.projects.name}</span> : "—"}</td>
+                  <td className="px-3 py-2 font-medium text-foreground">{l.subject}</td>
+                  <td className="px-3 py-2"><StatusBadge status={l.status} /></td>
+                  <td className="px-3 py-2">{l.employees?.name ?? <span className="text-muted-foreground">Не назначен</span>}</td>
+                  <td className="whitespace-nowrap px-3 py-2">{l.launch_date ? fmt(l.launch_date) : <span className="text-muted-foreground">—</span>}</td>
+                  <td className="max-w-xs whitespace-pre-line px-3 py-2 text-muted-foreground">{l.comment}</td>
+                  <td className="px-3 py-2 text-right"><Button variant="outline" size="sm" onClick={() => { save.reset(); remove.reset(); setDraft({ id: l.id, status: l.status, assignee_id: l.assignee_id ?? "", project_id: l.project_id ?? "", subject: l.subject, launch_date: l.launch_date ?? "", comment: l.comment }); }}>Изменить</Button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          </div>
         )}
       </div>
       <Dialog open={!!draft} onOpenChange={(o) => !o && setDraft(null)}>
