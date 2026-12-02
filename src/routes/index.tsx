@@ -141,11 +141,11 @@ function Index() {
             </thead>
             <tbody>
               {shown.length === 0 ? <tr><td colSpan={7} className="p-8 text-center text-muted-foreground">Нет писем по выбранным фильтрам</td></tr> : shown.map((l) => (
-                <tr key={l.id} className="border-t border-border align-top">
-                  <td className="px-3 py-2">{l.projects ? <span title={l.projects.name} className="rounded bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">{l.projects.short_name || l.projects.name}</span> : "—"}</td>
+                <tr key={l.id} className="border-t border-border align-middle">
+                  <td className="px-3 py-2">{l.projects ? <span title={l.projects.name} className="rounded-full bg-muted px-2 px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">{l.projects.short_name || l.projects.name}</span> : "—"}</td>
                   <td className="px-3 py-2 font-medium text-foreground">{l.subject}</td>
                   <td className="px-3 py-2">
-                    <select aria-label={`Статус письма «${l.subject}»`} value={l.status} onChange={(e) => quick.mutate({ id: l.id, patch: { status: e.target.value } })} className="h-7 cursor-pointer rounded border-0 px-1.5 text-xs font-medium" style={{ background: STATUS_COLORS[l.status] ?? "#e6e6e6", color: statusTextColor(STATUS_COLORS[l.status] ?? "#e6e6e6") }}>
+                    <select aria-label={`Статус письма «${l.subject}»`} value={l.status} onChange={(e) => quick.mutate({ id: l.id, patch: { status: e.target.value } })} className="h-6 w-fit max-w-full cursor-pointer appearance-none rounded-full border-0 px-3 text-xs font-medium focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring" style={{ background: STATUS_COLORS[l.status] ?? "#e6e6e6", color: statusTextColor(STATUS_COLORS[l.status] ?? "#e6e6e6") }}>
                       {statuses.map((s) => <option key={s} value={s} style={{ background: "#fff", color: "#1f1f1f" }}>{s}</option>)}
                     </select>
                   </td>
