@@ -34,6 +34,7 @@ const period = (p: Project) => {
 function ProjectsPage() {
   const qc = useQueryClient();
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [onlyDemo, setOnlyDemo] = useState(false);
   const { data = [], isLoading, error } = useQuery({
     queryKey: ["projects"],
     queryFn: async () => {
@@ -59,13 +60,19 @@ function ProjectsPage() {
         <h1 className="text-2xl font-semibold text-foreground">Проекты</h1>
         <Button onClick={() => setDraft({ name: "", short_name: "", city: "", date_from: "", date_to: "", is_demo: false })}>Добавить проект</Button>
       </div>
-      <div className="mt-6 rounded-lg border border-border bg-card">
+      <div className="mt-6">
+        <Button variant="outline" aria-pressed={onlyDemo} onClick={() => setOnlyDemo((v) => !v)} className={`h-9 px-3 shadow-xs ${onlyDemo ? "bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground" : ""}`}>
+          {onlyDemo ? "Показаны только учебные" : "Показать только учебные"}
+        </Button>
+      </div>
+      <div className="mt-3 rounded-lg border border-border bg-card">
         {isLoading ? <p className="p-8 text-center text-muted-foreground">Загрузка…</p>
           : error ? <p className="p-8 text-center text-destructive">Не удалось загрузить список</p>
           : data.length === 0 ? <p className="p-12 text-center text-muted-foreground">Проектов пока нет</p>
           : (
           <ul>
-            {data.map((p, i) => (
+            {onlyDemo && !data.some((p) => p.is_demo) && <li className="p-8 text-center text-muted-foreground">Учебных проектов нет</li>}
+            {data.filter((p) => !onlyDemo || p.is_demo).map((p, i) => (
               <li key={p.id} className={`flex items-center justify-between gap-4 p-3 ${i ? "border-t border-border" : ""}`}>
                 <div className="min-w-0"><div className="truncate font-medium text-foreground">{p.short_name && <span className="mr-2 rounded bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">{p.short_name}</span>}{p.name}{p.is_demo && <span className="ml-2 rounded-sm border border-border bg-muted px-1.5 py-0.5 align-middle text-[11px] font-medium text-muted-foreground">учебная</span>}</div>{(p.city || period(p)) && <div className="text-sm text-muted-foreground">{[p.city, period(p)].filter(Boolean).join(" · ")}</div>}</div>
                 <Button variant="outline" size="sm" className="shrink-0" onClick={() => setDraft({ id: p.id, name: p.name, short_name: p.short_name, city: p.city, date_from: p.date_from ?? "", date_to: p.date_to ?? "", is_demo: p.is_demo })}>Изменить</Button>
