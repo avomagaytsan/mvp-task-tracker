@@ -58,6 +58,7 @@ export type Database = {
           project_id: string | null
           status: string
           subject: string
+          suggested_assignee_id: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -70,6 +71,7 @@ export type Database = {
           project_id?: string | null
           status?: string
           subject: string
+          suggested_assignee_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -81,6 +83,7 @@ export type Database = {
           project_id?: string | null
           status?: string
           subject?: string
+          suggested_assignee_id?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -104,6 +107,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "status_weights"
             referencedColumns: ["status"]
+          },
+          {
+            foreignKeyName: "letters_suggested_assignee_id_fkey"
+            columns: ["suggested_assignee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
           },
         ]
       }

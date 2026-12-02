@@ -1,0 +1,1 @@
+ALTER TABLE public.letters ADD COLUMN suggested_assignee_id uuid REFERENCES public.employees(id);

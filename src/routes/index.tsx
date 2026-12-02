@@ -26,7 +26,7 @@ export const Route = createFileRoute("/")({
 });
 
 type Letter = { id: string; subject: string; status: string; assignee_id: string | null; employees: { name: string } | null; launch_date: string | null; comment: string; project_id: string | null; projects: { name: string; short_name: string } | null };
-type Draft = { id?: string; orig_date?: string; status: string; assignee_id: string; project_id: string; subject: string; launch_date: string; comment: string };
+type Draft = { touched?: boolean; suggested_id?: string | null; id?: string; orig_date?: string; status: string; assignee_id: string; project_id: string; subject: string; launch_date: string; comment: string };
 const MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
 const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 type Errs = Partial<Record<"project" | "subject" | "date", string | undefined>>;
@@ -47,7 +47,7 @@ function Index() {
   const letters = useQuery({
     queryKey: ["letters"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("letters").select("id, subject, status, assignee_id, launch_date, comment, project_id, projects(name, short_name), employees(name)").order("launch_date", { nullsFirst: false }).order("created_at");
+      const { data, error } = await supabase.from("letters").select("id, subject, status, assignee_id, launch_date, comment, project_id, projects(name, short_name), employees!letters_assignee_id_fkey(name)").order("launch_date", { nullsFirst: false }).order("created_at");
       if (error) throw error;
       return data as Letter[];
     },
@@ -84,8 +84,9 @@ function Index() {
   const statuses = (weightsQ.data ?? []).map((w) => w.status);
   const save = useMutation({
     mutationFn: async (d: Draft) => {
-      const row: { status: string; assignee_id?: string | null; project_id: string; subject: string; launch_date: string | null; comment: string } = { status: d.status, project_id: d.project_id, subject: d.subject.trim(), launch_date: d.launch_date || null, comment: d.comment.trim() };
+      const row: { status: string; assignee_id?: string | null; suggested_assignee_id?: string | null; project_id: string; subject: string; launch_date: string | null; comment: string } = { status: d.status, project_id: d.project_id, subject: d.subject.trim(), launch_date: d.launch_date || null, comment: d.comment.trim() };
       if (isManager) row.assignee_id = d.assignee_id || null;
+      if (!d.id) row.suggested_assignee_id = d.suggested_id ?? null;
       const { error } = d.id ? await supabase.from("letters").update(row).eq("id", d.id) : await supabase.from("letters").insert(row);
       if (error) throw error;
     },
@@ -124,6 +125,8 @@ function Index() {
     weights: Object.fromEntries((weightsQ.data ?? []).map((w) => [w.status, w.weight])),
     launchDate: draft.launch_date || null, excludeLetterId: draft.id,
   }) : null;
+
+  const chosen = !draft ? "" : draft.touched || draft.id ? draft.assignee_id : pick?.suggested?.id ?? draft.assignee_id;
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-10">
@@ -187,7 +190,7 @@ function Index() {
         <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle>{draft?.id ? "Изменить письмо" : "Новое письмо"}</DialogTitle></DialogHeader>
           {draft && (
-            <form id="letter-form" className="grid min-w-0 gap-4" noValidate onSubmit={(ev) => { ev.preventDefault(); if (save.isPending) return; const e = validate(draft); setErrs(e); if (Object.keys(e).length === 0) save.mutate(draft); }}>
+            <form id="letter-form" className="grid min-w-0 gap-4" noValidate onSubmit={(ev) => { ev.preventDefault(); if (save.isPending) return; const e = validate(draft); setErrs(e); if (Object.keys(e).length === 0) save.mutate({ ...draft, assignee_id: chosen, suggested_id: pick?.suggested?.id ?? null }); }}>
               <div className="grid gap-2">
                 <Label htmlFor="letter-project">Проект</Label>
                 <select id="letter-project" required value={draft.project_id} aria-invalid={!!errs.project} onChange={(e) => { setDraft({ ...draft, project_id: e.target.value }); setErrs({ ...errs, project: undefined }); }} className={`${errs.project ? bad : ""} h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs`}>
@@ -221,12 +224,11 @@ function Index() {
                   </ul>
                   {pick.skipped.length > 0 && <div className="text-muted-foreground">В отпуске на дату запуска, пропущены: {pick.skipped.map((s) => s.employee.name).join(", ")}</div>}
                   {isManager ? (
-                    <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-                      <select aria-label="Исполнитель" value={draft.assignee_id} onChange={(e) => setDraft({ ...draft, assignee_id: e.target.value })} className="h-9 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm shadow-xs">
+                    <div className="grid gap-2">
+                      <select aria-label="Исполнитель" value={chosen} onChange={(e) => setDraft({ ...draft, assignee_id: e.target.value, touched: true })} className="h-9 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm shadow-xs">
                         <option value="">Не назначен</option>
-                        {(staff.data?.employees ?? []).map((e) => <option key={e.id} value={e.id}>{e.name}{e.id === pick.suggested?.id ? " (предложен)" : ""}</option>)}
+                        {(staff.data?.employees ?? []).map((e) => <option key={e.id} value={e.id}>{e.name}{e.id === pick.suggested?.id ? " (предложен системой)" : ""}</option>)}
                       </select>
-                      <Button type="button" variant="secondary" disabled={!pick.suggested} onClick={() => pick.suggested && setDraft({ ...draft, assignee_id: pick.suggested.id })}>Принять предложение</Button>
                     </div>
                   ) : <div className="text-muted-foreground">Назначает исполнителя руководитель.</div>}
                 </section>
@@ -237,7 +239,7 @@ function Index() {
           <DialogFooter className="gap-2">
             {draft?.id && <Button type="button" variant="destructive" className="sm:mr-auto" disabled={remove.isPending} onClick={() => { if (draft.id && confirm("Удалить письмо?")) remove.mutate(draft.id); }}>Удалить</Button>}
             {remove.isError && <p className="text-sm text-destructive">Не удалось удалить</p>}
-            <Button type="submit" form="letter-form" disabled={save.isPending}>{save.isPending ? "Сохраняем…" : isManager && draft?.assignee_id ? "Назначить" : "Сохранить"}</Button></DialogFooter>
+            <Button type="submit" form="letter-form" disabled={save.isPending}>{save.isPending ? "Сохраняем…" : isManager && chosen ? "Назначить" : "Сохранить"}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
     </main>
