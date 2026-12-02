@@ -31,3 +31,15 @@ describe("suggestAssignee", () => {
     expect(r2.suggested?.id).toBe("b");
   });
 });
+
+describe("heads are not suggested", () => {
+  it("skips employees whose role contains «руководител» even with zero load", () => {
+    const r = suggestAssignee({
+      employees: [{ id: "h", name: "Ксюша", role: "Руководитель отдела" }, { id: "z", name: "Настя", role: "Заместитель руководителя" }, { id: "s", name: "Юля", role: "Специалист" }],
+      vacations: [], weights: { Проект: 5 }, launchDate: null,
+      letters: [{ id: "1", subject: "x", status: "Проект", assignee_id: "s" }],
+    });
+    expect(r.suggested?.id).toBe("s");
+    expect(r.heads.map((h) => h.employee.id)).toEqual(["h", "z"]);
+  });
+});

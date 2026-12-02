@@ -73,7 +73,7 @@ function Index() {
     queryKey: ["staff-for-assign"],
     queryFn: async () => {
       const [e, v] = await Promise.all([
-        supabase.from("employees").select("id, name").order("name"),
+        supabase.from("employees").select("id, name, role").order("name"),
         supabase.from("vacations").select("employee_id, date_from, date_to"),
       ]);
       if (e.error) throw e.error;
@@ -229,6 +229,7 @@ function Index() {
                     ))}
                   </ul>
                   {pick.skipped.length > 0 && <div className="text-muted-foreground">В отпуске на дату запуска, пропущены: {pick.skipped.map((s) => s.employee.name).join(", ")}</div>}
+                  {pick.heads.length > 0 && <div className="text-muted-foreground">Руководители, не предлагаются: {pick.heads.map((s) => s.employee.name).join(", ")}</div>}
                   {isManager ? (
                     <div className="grid gap-2">
                       <select aria-label="Исполнитель" value={chosen} onChange={(e) => setDraft({ ...draft, assignee_id: e.target.value, touched: true })} className="h-9 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm shadow-xs">

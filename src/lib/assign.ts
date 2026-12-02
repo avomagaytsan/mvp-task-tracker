@@ -21,7 +21,9 @@ export function statusTextColor(hex: string) {
   return lum > 0.6 ? "#1f1f1f" : "#ffffff";
 }
 
-export type Emp = { id: string; name: string };
+export type Emp = { id: string; name: string; role?: string };
+/** Heads of the department are never suggested: the main load goes to specialists. */
+export const isHead = (e: Emp) => /руководител/i.test(e.role ?? "");
 export type Vac = { employee_id: string; date_from: string; date_to: string };
 export type AssignedLetter = { id: string; subject: string; status: string; assignee_id: string | null };
 export type Load = { employee: Emp; load: number; weighted: number; items: { subject: string; status: string; weight: number }[] };
@@ -37,8 +39,9 @@ export function suggestAssignee(opts: {
       .map((l) => ({ subject: l.subject, status: l.status, weight: weights[l.status] ?? 0 }));
     return { employee: e, items, load: items.reduce((s, i) => s + i.weight, 0), weighted: items.filter((i) => i.weight > 0).length };
   });
-  const skipped = loads.filter((l) => onVacation(l.employee.id));
-  const candidates = loads.filter((l) => !onVacation(l.employee.id))
+  const heads = loads.filter((l) => isHead(l.employee));
+  const skipped = loads.filter((l) => !isHead(l.employee) && onVacation(l.employee.id));
+  const candidates = loads.filter((l) => !isHead(l.employee) && !onVacation(l.employee.id))
     .sort((a, b) => a.load - b.load || a.weighted - b.weighted || a.employee.name.localeCompare(b.employee.name, "ru"));
-  return { suggested: candidates[0]?.employee ?? null, candidates, skipped };
+  return { suggested: candidates[0]?.employee ?? null, candidates, skipped, heads };
 }
