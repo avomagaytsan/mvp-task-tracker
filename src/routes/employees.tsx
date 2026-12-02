@@ -13,9 +13,9 @@ export const Route = createFileRoute("/employees")({
 });
 
 type Vac = { date_from: string; date_to: string };
-type Employee = { id: string; name: string; role: string; position: number; vacations: Vac[] };
-type Draft = { id?: string; name: string; role: string; vacations: Vac[] };
-const empty: Draft = { name: "", role: "", vacations: [] };
+type Employee = { id: string; name: string; role: string; is_demo: boolean; position: number; vacations: Vac[] };
+type Draft = { id?: string; name: string; role: string; is_demo: boolean; vacations: Vac[] };
+const empty: Draft = { name: "", role: "", is_demo: false, vacations: [] };
 
 const fmt = (d: string | null) => (d ? new Date(d + "T00:00:00").toLocaleDateString("ru-RU") : "");
 
@@ -25,14 +25,14 @@ function EmployeesPage() {
   const { data = [], isLoading, error } = useQuery({
     queryKey: ["employees"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("employees").select("id, name, role, position, vacations(date_from, date_to)").order("position").order("name");
+      const { data, error } = await supabase.from("employees").select("id, name, role, is_demo, position, vacations(date_from, date_to)").order("position").order("name");
       if (error) throw error;
       return (data as Employee[]).map((e) => ({ ...e, vacations: [...e.vacations].sort((a, b) => a.date_from.localeCompare(b.date_from)) }));
     },
   });
   const save = useMutation({
     mutationFn: async (d: Draft) => {
-      const row = { name: d.name.trim(), role: d.role.trim() };
+      const row = { name: d.name.trim(), role: d.role.trim(), is_demo: d.is_demo };
       let id = d.id;
       if (id) {
         const { error } = await supabase.from("employees").update(row).eq("id", id);
@@ -92,11 +92,11 @@ function EmployeesPage() {
                     <Button variant="ghost" size="sm" aria-label="Переместить выше" disabled={i === 0 || move.isPending} onClick={() => move.mutate({ i, dir: -1 })}>↑</Button>
                     <Button variant="ghost" size="sm" aria-label="Переместить ниже" disabled={i === data.length - 1 || move.isPending} onClick={() => move.mutate({ i, dir: 1 })}>↓</Button>
                   </td>
-                  <td className="p-3 font-medium text-foreground">{e.name}</td>
+                  <td className="p-3 font-medium text-foreground">{e.name}{e.is_demo && <span className="ml-2 rounded-sm border border-border bg-muted px-1.5 py-0.5 align-middle text-[11px] font-medium text-muted-foreground">учебная</span>}</td>
                   <td className="p-3">{e.role || "—"}</td>
                   <td className="p-3">{e.vacations.length ? e.vacations.map((v, i) => <div key={i}>с {fmt(v.date_from)} по {fmt(v.date_to)}</div>) : "—"}</td>
                   <td className="p-3 text-right">
-                    <Button variant="outline" size="sm" onClick={() => setDraft({ id: e.id, name: e.name, role: e.role, vacations: e.vacations.map((v) => ({ ...v })) })}>Изменить</Button>
+                    <Button variant="outline" size="sm" onClick={() => setDraft({ id: e.id, name: e.name, role: e.role, is_demo: e.is_demo, vacations: e.vacations.map((v) => ({ ...v })) })}>Изменить</Button>
                   </td>
                 </tr>
               ))}
@@ -111,6 +111,7 @@ function EmployeesPage() {
             <form id="emp-form" className="grid gap-4" onSubmit={(ev) => { ev.preventDefault(); if (draft.name.trim() && !badDates && !incomplete) save.mutate(draft); }}>
               <div className="grid gap-2"><Label htmlFor="emp-name">Имя</Label><Input id="emp-name" required value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></div>
               <div className="grid gap-2"><Label htmlFor="emp-role">Роль</Label><Input id="emp-role" value={draft.role} onChange={(e) => setDraft({ ...draft, role: e.target.value })} /></div>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.is_demo} onChange={(e) => setDraft({ ...draft, is_demo: e.target.checked })} className="size-4 accent-primary" />Учебная запись</label>
               <div className="grid gap-2">
                 <span className="text-sm font-medium">Отпуска</span>
                 {draft.vacations.length === 0 && <p className="text-sm text-muted-foreground">Отпусков пока нет</p>}
