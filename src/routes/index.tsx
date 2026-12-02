@@ -149,7 +149,7 @@ function Index() {
           <option value="">Все статусы</option>
           {statuses.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
-        <Button variant="outline" aria-pressed={hideLaunched} onClick={() => setHideLaunched((v) => !v)} className={`h-9 shrink-0 px-3 shadow-xs ${hideLaunched ? "border-foreground/30 bg-muted text-foreground" : "text-muted-foreground"}`}>
+        <Button variant="outline" aria-pressed={hideLaunched} onClick={() => setHideLaunched((v) => !v)} className={`h-9 shrink-0 px-3 shadow-xs ${hideLaunched ? "border-stamp bg-stamp text-stamp-foreground hover:bg-stamp/90 hover:text-stamp-foreground" : "border-stamp/30 bg-stamp/10 text-stamp hover:bg-stamp/15 hover:text-stamp"}`}>
           {hideLaunched ? "Запущенные скрыты" : "Скрыть запущенные письма"}
         </Button>
         {(fProject || fEmp || fStatus || hideLaunched) && <Button variant="ghost" className="h-9 shrink-0 px-3" onClick={() => { setFProject(""); setFEmp(""); setFStatus(""); setHideLaunched(false); }}>Сбросить</Button>}
