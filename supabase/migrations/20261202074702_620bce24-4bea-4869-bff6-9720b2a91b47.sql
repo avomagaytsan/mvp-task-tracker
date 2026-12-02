@@ -1,0 +1,1 @@
+ALTER TABLE public.projects ADD COLUMN city text NOT NULL DEFAULT '';
