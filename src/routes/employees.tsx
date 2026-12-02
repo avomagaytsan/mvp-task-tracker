@@ -57,8 +57,8 @@ function EmployeesPage() {
     mutationFn: async ({ i, dir }: { i: number; dir: -1 | 1 }) => {
       const list = [...data];
       const j = i + dir;
-      [list[i], list[j]] = [list[j], list[i]];
-      const changed = list.map((e, k) => ({ id: e.id, position: k + 1 })).filter((u, k) => data[k].id !== u.id || data[k].position !== k + 1);
+      [list[i], list[j]] = [list[j]!, list[i]!];
+      const changed = list.map((e, k) => ({ id: e.id, position: k + 1 })).filter((u, k) => data[k]?.id !== u.id || data[k]?.position !== k + 1);
       for (const u of changed) {
         const { error } = await supabase.from("employees").update({ position: u.position }).eq("id", u.id);
         if (error) throw error;
