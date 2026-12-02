@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { useIsManager } from "@/hooks/use-is-manager";
+import { useMyRole } from "@/hooks/use-is-manager";
 import { STATUS_COLORS, statusTextColor, suggestAssignee } from "@/lib/assign";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -38,6 +38,10 @@ function validate(d: Draft): Errs {
   else if (d.launch_date !== d.orig_date && d.launch_date < todayISO()) e.date = "Срок не может быть в прошлом";
   return e;
 }
+const NO_RIGHTS = "Недостаточно прав для этого действия";
+class RightsError extends Error {}
+const isRights = (e: unknown) => e instanceof RightsError || (typeof e === "object" && e !== null && (e as { code?: string }).code === "42501");
+const errMsg = (e: unknown) => isRights(e) ? NO_RIGHTS : "Не удалось сохранить, попробуйте ещё раз";
 const fmt = (d: string) => { const [y = 0, m = 1, day = 1] = d.split("-").map(Number); return `${day} ${MONTHS[m - 1]}${y === new Date().getFullYear() ? "" : ` ${y}`}`; };
 
 function Index() {
@@ -60,7 +64,20 @@ function Index() {
       return data;
     },
   });
-  const isManager = useIsManager();
+  const roleQ = useMyRole();
+  const roleLoading = roleQ.isLoading;
+  const isManager = roleQ.data === "manager";
+  const myEmp = useQuery({
+    queryKey: ["my-employee-id"],
+    queryFn: async () => {
+      const { data: u } = await supabase.auth.getUser();
+      if (!u.user) return null;
+      const { data, error } = await supabase.from("profiles").select("employee_id").eq("id", u.user.id).maybeSingle();
+      if (error) throw error;
+      return data?.employee_id ?? null;
+    },
+  });
+  const myEmpId = myEmp.data ?? null;
   const weightsQ = useQuery({
     queryKey: ["status-weights"],
     queryFn: async () => {
@@ -87,8 +104,9 @@ function Index() {
       const row: { status: string; assignee_id?: string | null; suggested_assignee_id?: string | null; project_id: string; subject: string; launch_date: string | null; comment: string; vlast_rf: boolean | null } = { status: d.status, project_id: d.project_id, subject: d.subject.trim(), launch_date: d.launch_date || null, comment: d.comment.trim(), vlast_rf: d.vlast === "" ? null : d.vlast === "yes" };
       if (isManager) row.assignee_id = d.assignee_id || null;
       if (!d.id) row.suggested_assignee_id = d.suggested_id ?? null;
-      const { error } = d.id ? await supabase.from("letters").update(row).eq("id", d.id) : await supabase.from("letters").insert(row);
+      const { data: res, error } = d.id ? await supabase.from("letters").update(row).eq("id", d.id).select("id") : await supabase.from("letters").insert(row).select("id");
       if (error) throw error;
+      if (!res?.length) throw new RightsError();
     },
     onSuccess: (_r, d) => {
       qc.invalidateQueries({ queryKey: ["letters"] }); setDraft(null);
@@ -97,17 +115,19 @@ function Index() {
   });
   const quick = useMutation({
     mutationFn: async ({ id, patch }: { id: string; patch: { status?: string; comment?: string; vlast_rf?: boolean | null; assignee_id?: string | null } }) => {
-      const { error } = await supabase.from("letters").update(patch).eq("id", id);
+      const { data: res, error } = await supabase.from("letters").update(patch).eq("id", id).select("id");
       if (error) throw error;
+      if (!res?.length) throw new RightsError();
     },
     onSuccess: (_r, v) => { if (v.patch.status) toast.success(`Статус изменён на «${v.patch.status}»`); },
-    onError: () => toast.error("Не удалось сохранить, попробуйте ещё раз"),
+    onError: (e) => toast.error(errMsg(e)),
     onSettled: () => qc.invalidateQueries({ queryKey: ["letters"] }),
   });
   const remove = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("letters").delete().eq("id", id);
+      const { data: res, error } = await supabase.from("letters").delete().eq("id", id).select("id");
       if (error) throw error;
+      if (!res?.length) throw new RightsError();
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["letters"] }); setDraft(null); },
   });
@@ -133,7 +153,7 @@ function Index() {
     <main className="mx-auto max-w-6xl px-4 py-10">
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold text-foreground">Задачи</h1>
-        <Button onClick={() => { save.reset(); setErrs({}); setDraft({ status: "Проект", assignee_id: "", project_id: "", subject: "", launch_date: "", comment: "", vlast: "" }); }}>Новое письмо</Button>
+        {isManager && <Button disabled={roleLoading} onClick={() => { save.reset(); setErrs({}); setDraft({ status: "Проект", assignee_id: "", project_id: "", subject: "", launch_date: "", comment: "", vlast: "" }); }}>Новое письмо</Button>}
       </div>
       <div className="mt-6 flex flex-wrap items-center gap-2">
         <select aria-label="Фильтр по проекту" value={fProject} onChange={(e) => setFProject(e.target.value)} className={sel}>
@@ -165,14 +185,14 @@ function Index() {
               <tr>{["Проект", "Тема", "Статус", "Исполнитель", "Срок", "Власть РФ", "Комментарий", ""].map((h, i) => <th key={i} className="px-3 py-2 font-medium">{h}</th>)}</tr>
             </thead>
             <tbody>
-              {shown.length === 0 ? <tr><td colSpan={8} className="p-8 text-center text-muted-foreground">Нет писем по выбранным фильтрам</td></tr> : shown.map((l) => (
+              {shown.length === 0 ? <tr><td colSpan={8} className="p-8 text-center text-muted-foreground">Нет писем по выбранным фильтрам</td></tr> : shown.map((l) => { const mine = isManager || (!!myEmpId && l.assignee_id === myEmpId); return (
                 <tr key={l.id} className="border-t border-border align-middle">
                   <td className="px-3 py-2">{l.projects ? <span title={l.projects.name} className="rounded-sm border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] font-medium uppercase tracking-wide text-foreground">{l.projects.short_name || l.projects.name}</span> : "—"}</td>
                   <td className="px-3 py-2 font-medium text-foreground">{l.subject}</td>
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-2">{!mine ? <StatusBadge status={l.status} className="rounded-full px-3" /> : (
                     <select aria-label={`Статус письма «${l.subject}»`} value={l.status} onChange={(e) => quick.mutate({ id: l.id, patch: { status: e.target.value } })} className="h-6 w-fit max-w-full cursor-pointer appearance-none rounded-full border-0 px-3 text-xs font-medium focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring" style={{ background: STATUS_COLORS[l.status] ?? "#e6e6e6", color: statusTextColor(STATUS_COLORS[l.status] ?? "#e6e6e6") }}>
                       {statuses.map((s) => <option key={s} value={s} style={{ background: "#fff", color: "#1f1f1f" }}>{s}</option>)}
-                    </select>
+                    </select>)}
                   </td>
                   <td className="px-3 py-2">{isManager ? (
                     <select aria-label={`Исполнитель письма «${l.subject}»`} value={l.assignee_id ?? ""} onChange={(e) => quick.mutate({ id: l.id, patch: { assignee_id: e.target.value || null } })} className="h-8 w-40 min-w-0 cursor-pointer rounded-md border border-transparent bg-transparent px-1.5 text-sm hover:border-input focus:border-input focus:outline-hidden">
@@ -181,11 +201,11 @@ function Index() {
                     </select>
                   ) : l.employees?.name ?? <span className="text-muted-foreground">Не назначен</span>}</td>
                   <td className="whitespace-nowrap px-3 py-2 tabular-nums">{l.launch_date ? fmt(l.launch_date) : <span className="text-muted-foreground">—</span>}</td>
-                  <td className="px-3 py-2"><select aria-label={`Власть РФ для письма «${l.subject}»`} value={l.vlast_rf == null ? "" : l.vlast_rf ? "yes" : "no"} onChange={(e) => quick.mutate({ id: l.id, patch: { vlast_rf: e.target.value === "" ? null : e.target.value === "yes" } })} className="h-8 w-20 cursor-pointer rounded-md border border-transparent bg-transparent px-1.5 text-sm hover:border-input focus:border-input focus:outline-hidden"><option value="">—</option><option value="yes">Да</option><option value="no">Нет</option></select></td>
-                  <td className="px-3 py-2"><textarea aria-label={`Комментарий к письму «${l.subject}»`} key={l.comment} defaultValue={l.comment} rows={Math.max(1, l.comment.split("\n").length)} placeholder="Добавить…" onBlur={(e) => { const v = e.target.value.trim(); if (v !== l.comment) quick.mutate({ id: l.id, patch: { comment: v } }); }} className="w-56 resize-y rounded border border-transparent bg-transparent px-1.5 py-1 text-sm text-muted-foreground hover:border-input focus:border-input focus:bg-background focus:text-foreground focus:outline-hidden" /></td>
-                  <td className="px-3 py-2 text-right"><Button variant="outline" size="sm" onClick={() => { save.reset(); remove.reset(); setErrs({}); setDraft({ id: l.id, orig_date: l.launch_date ?? "", status: l.status, assignee_id: l.assignee_id ?? "", project_id: l.project_id ?? "", subject: l.subject, launch_date: l.launch_date ?? "", comment: l.comment, vlast: l.vlast_rf == null ? "" : l.vlast_rf ? "yes" : "no" }); }}>Изменить</Button></td>
+                  <td className="px-3 py-2">{!isManager ? <span className={l.vlast_rf == null ? "text-muted-foreground" : ""}>{l.vlast_rf == null ? "—" : l.vlast_rf ? "Да" : "Нет"}</span> : <select aria-label={`Власть РФ для письма «${l.subject}»`} value={l.vlast_rf == null ? "" : l.vlast_rf ? "yes" : "no"} onChange={(e) => quick.mutate({ id: l.id, patch: { vlast_rf: e.target.value === "" ? null : e.target.value === "yes" } })} className="h-8 w-20 cursor-pointer rounded-md border border-transparent bg-transparent px-1.5 text-sm hover:border-input focus:border-input focus:outline-hidden"><option value="">—</option><option value="yes">Да</option><option value="no">Нет</option></select>}</td>
+                  <td className="px-3 py-2">{!mine ? <div className="w-56 whitespace-pre-wrap px-1.5 text-sm text-muted-foreground">{l.comment}</div> : <textarea aria-label={`Комментарий к письму «${l.subject}»`} key={l.comment} defaultValue={l.comment} rows={Math.max(1, l.comment.split("\n").length)} placeholder="Добавить…" onBlur={(e) => { const v = e.target.value.trim(); if (v !== l.comment) quick.mutate({ id: l.id, patch: { comment: v } }); }} className="w-56 resize-y rounded border border-transparent bg-transparent px-1.5 py-1 text-sm text-muted-foreground hover:border-input focus:border-input focus:bg-background focus:text-foreground focus:outline-hidden" />}</td>
+                  <td className="px-3 py-2 text-right">{isManager && <Button variant="outline" size="sm" onClick={() => { save.reset(); remove.reset(); setErrs({}); setDraft({ id: l.id, orig_date: l.launch_date ?? "", status: l.status, assignee_id: l.assignee_id ?? "", project_id: l.project_id ?? "", subject: l.subject, launch_date: l.launch_date ?? "", comment: l.comment, vlast: l.vlast_rf == null ? "" : l.vlast_rf ? "yes" : "no" }); }}>Изменить</Button>}</td>
                 </tr>
-              ))}
+              ); })}
             </tbody>
           </table>
           </div>
@@ -240,13 +260,13 @@ function Index() {
                   ) : <div className="text-muted-foreground">Назначает исполнителя руководитель.</div>}
                 </section>
               )}
-              {save.isError && <p className="text-sm text-destructive">Не удалось сохранить, попробуйте ещё раз</p>}
+              {save.isError && <p className="text-sm text-destructive">{errMsg(save.error)}</p>}
             </form>
           )}
           <DialogFooter className="gap-2">
-            {draft?.id && <Button type="button" variant="destructive" className="sm:mr-auto" disabled={remove.isPending} onClick={() => { if (draft.id && confirm("Удалить письмо?")) remove.mutate(draft.id); }}>Удалить</Button>}
-            {remove.isError && <p className="text-sm text-destructive">Не удалось удалить</p>}
-            <Button type="submit" form="letter-form" disabled={save.isPending}>{save.isPending ? "Сохраняем…" : isManager && chosen ? "Назначить" : "Сохранить"}</Button></DialogFooter>
+            {draft?.id && isManager && <Button type="button" variant="destructive" className="sm:mr-auto" disabled={remove.isPending} onClick={() => { if (draft.id && confirm("Удалить письмо?")) remove.mutate(draft.id); }}>Удалить</Button>}
+            {remove.isError && <p className="text-sm text-destructive">{isRights(remove.error) ? NO_RIGHTS : "Не удалось удалить"}</p>}
+            <Button type="submit" form="letter-form" disabled={save.isPending || roleLoading}>{save.isPending ? "Сохраняем…" : isManager && chosen ? "Назначить" : "Сохранить"}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
     </main>

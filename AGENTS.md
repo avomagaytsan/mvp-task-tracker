@@ -33,3 +33,4 @@ use the editor.
 - Assignee suggestion logic lives in src/lib/assign.ts (pure, tested in src/test/assign.test.ts) — why: business rule must be testable apart from UI.
 - Roles: one row per user in public.user_roles (manager / employee / none, default none via auth.users trigger); data RLS uses private.has_access(); self-change and last-manager removal blocked by a DB trigger; user↔employee link in public.profiles — why: role checks must not be bypassable from the browser.
 - Design rules live in .lovable/design.md (antislop filter, single accent token --stamp) — why: user chose the anti-slop skill.
+- Letters rights: only managers insert/delete/edit any field; an employee may update only status and comment of letters assigned to them (RLS + letters_assignee_guard, errcode 42501); UI mirrors this and treats 0 affected rows as a rights error — why: role rules must hold in the database, not just the UI.
