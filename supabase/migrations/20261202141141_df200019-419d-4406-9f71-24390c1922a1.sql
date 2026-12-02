@@ -1,0 +1,2 @@
+ALTER TABLE public.letters DROP CONSTRAINT IF EXISTS letters_status_fkey;
+ALTER TABLE public.letters ADD CONSTRAINT letters_status_fkey FOREIGN KEY (status) REFERENCES public.status_weights(status) ON UPDATE CASCADE;
