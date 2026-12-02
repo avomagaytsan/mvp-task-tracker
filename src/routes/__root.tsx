@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 
 import { SiteHeader } from "../components/site-header";
 import { AuthGate } from "../components/auth-gate";
+import { Toaster } from "../components/ui/sonner";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
@@ -129,6 +130,7 @@ function RootComponent() {
       <SiteHeader />
       <AuthGate>
         <Outlet />
+        <Toaster position="top-center" />
       </AuthGate>
     </QueryClientProvider>
   );
