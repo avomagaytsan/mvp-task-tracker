@@ -37,7 +37,7 @@ function ProjectsPage() {
   const { data = [], isLoading, error } = useQuery({
     queryKey: ["projects"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("projects").select("id, name, short_name, city, date_from, date_to").order("name");
+      const { data, error } = await supabase.from("projects").select("id, name, short_name, city, date_from, date_to").order("date_from", { ascending: true }).order("name");
       if (error) throw error;
       return data as Project[];
     },
