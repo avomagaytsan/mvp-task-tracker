@@ -115,7 +115,8 @@ function Index() {
   const [fProject, setFProject] = useState("");
   const [fEmp, setFEmp] = useState("");
   const [fStatus, setFStatus] = useState("");
-  const shown = data.filter((l) => (!fProject || l.project_id === fProject) && (!fEmp || (fEmp === "none" ? !l.assignee_id : l.assignee_id === fEmp)) && (!fStatus || l.status === fStatus));
+  const [hideLaunched, setHideLaunched] = useState(false);
+  const shown = data.filter((l) => (!fProject || l.project_id === fProject) && (!fEmp || (fEmp === "none" ? !l.assignee_id : l.assignee_id === fEmp)) && (!fStatus || l.status === fStatus) && (!hideLaunched || l.status !== "Запущено"));
   const sel = "h-9 min-w-0 rounded-md border border-input bg-background px-3 text-sm shadow-xs";
   const ready = !!draft && !!draft.project_id && !!draft.subject.trim();
   const bad = "border-destructive ring-1 ring-destructive";
@@ -148,7 +149,10 @@ function Index() {
           <option value="">Все статусы</option>
           {statuses.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
-        {(fProject || fEmp || fStatus) && <Button variant="ghost" onClick={() => { setFProject(""); setFEmp(""); setFStatus(""); }}>Сбросить</Button>}
+        <Button variant="outline" aria-pressed={hideLaunched} onClick={() => setHideLaunched((v) => !v)} className={hideLaunched ? "border-foreground/30 bg-muted text-foreground" : "text-muted-foreground"}>
+          {hideLaunched ? "Запущенные скрыты" : "Скрыть запущенные письма"}
+        </Button>
+        {(fProject || fEmp || fStatus || hideLaunched) && <Button variant="ghost" onClick={() => { setFProject(""); setFEmp(""); setFStatus(""); setHideLaunched(false); }}>Сбросить</Button>}
       </div>
             <div className="mt-3 rounded-lg border border-border bg-card">
         {letters.isLoading ? <p className="p-8 text-center text-muted-foreground">Загрузка…</p>
