@@ -1,0 +1,1 @@
+ALTER TABLE public.projects ADD COLUMN date_from date, ADD COLUMN date_to date;

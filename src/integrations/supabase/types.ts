@@ -51,6 +51,8 @@ export type Database = {
       projects: {
         Row: {
           created_at: string
+          date_from: string | null
+          date_to: string | null
           id: string
           name: string
           updated_at: string
@@ -58,12 +60,16 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          date_from?: string | null
+          date_to?: string | null
           id?: string
           name: string
           updated_at?: string
         }
         Update: {
           created_at?: string
+          date_from?: string | null
+          date_to?: string | null
           id?: string
           name?: string
           updated_at?: string
