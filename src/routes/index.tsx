@@ -91,7 +91,7 @@ function Index() {
     queryKey: ["staff-for-assign"],
     queryFn: async () => {
       const [e, v] = await Promise.all([
-        supabase.from("employees").select("id, name, role").order("name"),
+        supabase.from("employees").select("id, name, role, is_demo").order("name"),
         supabase.from("vacations").select("employee_id, date_from, date_to"),
       ]);
       if (e.error) throw e.error;
@@ -131,6 +131,7 @@ function Index() {
       if (!res?.length) throw new RightsError();
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["letters"] }); setDraft(null); setConfirmDel(false); toast.success("Письмо удалено"); },
+    onError: (e) => { setConfirmDel(false); toast.error(isRights(e) ? NO_RIGHTS : "Не удалось удалить"); },
   });
   const data = letters.data ?? [];
   const [fProject, setFProject] = useState("");
@@ -145,8 +146,9 @@ function Index() {
   const ready = !!draft && !!draft.project_id && !!draft.subject.trim();
   const bad = "border-destructive ring-1 ring-destructive";
   const errText = (m?: string) => m ? <p className="text-sm text-destructive">{m}</p> : null;
-  const pick = draft && ready && staff.data ? suggestAssignee({
-    employees: staff.data.employees, vacations: staff.data.vacations, letters: data,
+  const assignLoading = staff.isLoading || weightsQ.isLoading;
+  const pick = draft && ready && staff.data && weightsQ.data ? suggestAssignee({
+    employees: staff.data.employees.filter((e) => e.is_demo === draft.is_demo), vacations: staff.data.vacations, letters: data.filter((l) => l.is_demo === draft.is_demo),
     weights: Object.fromEntries((weightsQ.data ?? []).map((w) => [w.status, w.weight])),
     launchDate: draft.launch_date || null, excludeLetterId: draft.id,
   }) : null;
@@ -226,7 +228,7 @@ function Index() {
         <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle>{draft?.id ? "Изменить письмо" : "Новое письмо"}</DialogTitle></DialogHeader>
           {draft && (
-            <form id="letter-form" className="grid min-w-0 gap-4" noValidate onSubmit={(ev) => { ev.preventDefault(); if (save.isPending || (!draft.id && assignFail)) return; const e = validate(draft); setErrs(e); if (Object.keys(e).length === 0) save.mutate({ ...draft, assignee_id: chosen, suggested_id: pick?.suggested?.id ?? null }); }}>
+            <form id="letter-form" className="grid min-w-0 gap-4" noValidate onSubmit={(ev) => { ev.preventDefault(); if (save.isPending || (!draft.id && (assignFail || assignLoading))) return; const e = validate(draft); setErrs(e); if (Object.keys(e).length === 0) save.mutate({ ...draft, assignee_id: chosen, suggested_id: pick?.suggested?.id ?? null }); }}>
               <div className="grid gap-2">
                 <Label htmlFor="letter-project">Проект</Label>
                 <select id="letter-project" required value={draft.project_id} aria-invalid={!!errs.project} onChange={(e) => { setDraft({ ...draft, project_id: e.target.value }); setErrs({ ...errs, project: undefined }); }} className={`${errs.project ? bad : ""} h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs`}>
@@ -247,6 +249,7 @@ function Index() {
               <div className="grid gap-2"><Label htmlFor="letter-comment">Комментарий</Label><Textarea id="letter-comment" rows={3} value={draft.comment} onChange={(e) => setDraft({ ...draft, comment: e.target.value })} /></div>
               {isManager && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.is_demo} onChange={(e) => setDraft({ ...draft, is_demo: e.target.checked })} className="size-4 accent-primary" />Учебная запись</label>}
               {assignFail && <p className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">Не удалось загрузить данные для подбора исполнителя</p>}
+              {ready && !assignFail && assignLoading && <p className="rounded-md border border-border bg-muted/40 p-3 text-sm text-muted-foreground" aria-label="Предложенный исполнитель">Подбираем исполнителя…</p>}
               {pick && (
                 <section className="grid gap-3 rounded-md border border-border bg-muted/40 p-3 text-sm" aria-label="Предложенный исполнитель">
                   <div>
@@ -278,8 +281,8 @@ function Index() {
           )}
           <DialogFooter className="gap-2">
             {draft?.id && isManager && <Button type="button" variant="destructive" className="sm:mr-auto" disabled={remove.isPending} onClick={() => setConfirmDel(true)}>Удалить</Button>}
-            {remove.isError && <p className="text-sm text-destructive">{isRights(remove.error) ? NO_RIGHTS : "Не удалось удалить"}</p>}
-            <Button type="submit" form="letter-form" disabled={save.isPending || roleLoading || (!draft?.id && assignFail)}>{save.isPending ? "Сохраняем…" : isManager && chosen ? "Назначить" : "Сохранить"}</Button></DialogFooter>
+            
+            <Button type="submit" form="letter-form" disabled={save.isPending || roleLoading || (!draft?.id && (assignFail || assignLoading))}>{save.isPending ? "Сохраняем…" : isManager && chosen ? "Назначить" : "Сохранить"}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
       <AlertDialog open={confirmDel} onOpenChange={setConfirmDel}>
