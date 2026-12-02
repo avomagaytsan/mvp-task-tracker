@@ -79,6 +79,13 @@ function Index() {
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["letters"] }); setDraft(null); },
   });
+  const quick = useMutation({
+    mutationFn: async ({ id, patch }: { id: string; patch: { status?: string; comment?: string } }) => {
+      const { error } = await supabase.from("letters").update(patch).eq("id", id);
+      if (error) throw error;
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["letters"] }),
+  });
   const remove = useMutation({
     mutationFn: async (id: string) => {
       const { error } = await supabase.from("letters").delete().eq("id", id);
@@ -121,6 +128,7 @@ function Index() {
         </select>
         {(fProject || fEmp || fStatus) && <Button variant="ghost" onClick={() => { setFProject(""); setFEmp(""); setFStatus(""); }}>Сбросить</Button>}
       </div>
+      {quick.isError && <p className="mt-3 text-sm text-destructive">Не удалось сохранить изменение в строке</p>}
       <div className="mt-3 rounded-lg border border-border">
         {letters.isLoading ? <p className="p-8 text-center text-muted-foreground">Загрузка…</p>
           : letters.error ? <p className="p-8 text-center text-destructive">Не удалось загрузить письма</p>
@@ -136,10 +144,14 @@ function Index() {
                 <tr key={l.id} className="border-t border-border align-top">
                   <td className="px-3 py-2">{l.projects ? <span title={l.projects.name} className="rounded bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">{l.projects.short_name || l.projects.name}</span> : "—"}</td>
                   <td className="px-3 py-2 font-medium text-foreground">{l.subject}</td>
-                  <td className="px-3 py-2"><StatusBadge status={l.status} /></td>
+                  <td className="px-3 py-2">
+                    <select aria-label={`Статус письма «${l.subject}»`} value={l.status} onChange={(e) => quick.mutate({ id: l.id, patch: { status: e.target.value } })} className="h-7 cursor-pointer rounded border-0 px-1.5 text-xs font-medium" style={{ background: STATUS_COLORS[l.status] ?? "#e6e6e6", color: statusTextColor(STATUS_COLORS[l.status] ?? "#e6e6e6") }}>
+                      {statuses.map((s) => <option key={s} value={s} style={{ background: "#fff", color: "#1f1f1f" }}>{s}</option>)}
+                    </select>
+                  </td>
                   <td className="px-3 py-2">{l.employees?.name ?? <span className="text-muted-foreground">Не назначен</span>}</td>
                   <td className="whitespace-nowrap px-3 py-2">{l.launch_date ? fmt(l.launch_date) : <span className="text-muted-foreground">—</span>}</td>
-                  <td className="max-w-xs whitespace-pre-line px-3 py-2 text-muted-foreground">{l.comment}</td>
+                  <td className="px-3 py-2"><textarea aria-label={`Комментарий к письму «${l.subject}»`} key={l.comment} defaultValue={l.comment} rows={Math.max(1, l.comment.split("\n").length)} placeholder="Добавить…" onBlur={(e) => { const v = e.target.value.trim(); if (v !== l.comment) quick.mutate({ id: l.id, patch: { comment: v } }); }} className="w-56 resize-y rounded border border-transparent bg-transparent px-1.5 py-1 text-sm text-muted-foreground hover:border-input focus:border-input focus:bg-background focus:text-foreground focus:outline-hidden" /></td>
                   <td className="px-3 py-2 text-right"><Button variant="outline" size="sm" onClick={() => { save.reset(); remove.reset(); setDraft({ id: l.id, status: l.status, assignee_id: l.assignee_id ?? "", project_id: l.project_id ?? "", subject: l.subject, launch_date: l.launch_date ?? "", comment: l.comment }); }}>Изменить</Button></td>
                 </tr>
               ))}
