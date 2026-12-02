@@ -48,6 +48,45 @@ export type Database = {
         }
         Relationships: []
       }
+      letters: {
+        Row: {
+          comment: string
+          created_at: string
+          id: string
+          launch_date: string | null
+          project_id: string | null
+          subject: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          comment?: string
+          created_at?: string
+          id?: string
+          launch_date?: string | null
+          project_id?: string | null
+          subject: string
+          updated_at?: string
+        }
+        Update: {
+          comment?: string
+          created_at?: string
+          id?: string
+          launch_date?: string | null
+          project_id?: string | null
+          subject?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "letters_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       projects: {
         Row: {
           city: string
