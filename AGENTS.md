@@ -30,3 +30,5 @@ use the editor.
 <!-- LOVABLE:END -->
 
 - Data pages (employees, projects) read/write Supabase directly from the browser via React Query; only signed-in users may read/write (RLS), enforced by AuthGate in __root — why: internal team data must not be public.
+- Assignee suggestion logic lives in src/lib/assign.ts (pure, tested in src/test/assign.test.ts) — why: business rule must be testable apart from UI.
+- Manager role: public.user_roles + private.has_role(); assignee changes guarded by a DB trigger on letters — why: role checks must not be bypassable from the browser.

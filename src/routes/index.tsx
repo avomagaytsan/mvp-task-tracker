@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useIsManager } from "@/hooks/use-is-manager";
+import { STATUS_COLORS, statusTextColor, suggestAssignee } from "@/lib/assign";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/")({
@@ -22,8 +24,8 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
-type Letter = { id: string; subject: string; launch_date: string | null; comment: string; project_id: string | null; projects: { name: string; short_name: string } | null };
-type Draft = { id?: string; project_id: string; subject: string; launch_date: string; comment: string };
+type Letter = { id: string; subject: string; status: string; assignee_id: string | null; employees: { name: string } | null; launch_date: string | null; comment: string; project_id: string | null; projects: { name: string; short_name: string } | null };
+type Draft = { id?: string; status: string; assignee_id: string; project_id: string; subject: string; launch_date: string; comment: string };
 const MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
 const fmt = (d: string) => { const [y = 0, m = 1, day = 1] = d.split("-").map(Number); return `${day} ${MONTHS[m - 1]}${y === new Date().getFullYear() ? "" : ` ${y}`}`; };
 
@@ -33,7 +35,7 @@ function Index() {
   const letters = useQuery({
     queryKey: ["letters"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("letters").select("id, subject, launch_date, comment, project_id, projects(name, short_name)").order("launch_date", { nullsFirst: false }).order("created_at");
+      const { data, error } = await supabase.from("letters").select("id, subject, status, assignee_id, launch_date, comment, project_id, projects(name, short_name), employees(name)").order("launch_date", { nullsFirst: false }).order("created_at");
       if (error) throw error;
       return data as Letter[];
     },
@@ -46,9 +48,32 @@ function Index() {
       return data;
     },
   });
+  const isManager = useIsManager();
+  const weightsQ = useQuery({
+    queryKey: ["status-weights"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("status_weights").select("status, weight").order("position");
+      if (error) throw error;
+      return data;
+    },
+  });
+  const staff = useQuery({
+    queryKey: ["staff-for-assign"],
+    queryFn: async () => {
+      const [e, v] = await Promise.all([
+        supabase.from("employees").select("id, name").order("name"),
+        supabase.from("vacations").select("employee_id, date_from, date_to"),
+      ]);
+      if (e.error) throw e.error;
+      if (v.error) throw v.error;
+      return { employees: e.data, vacations: v.data };
+    },
+  });
+  const statuses = (weightsQ.data ?? []).map((w) => w.status);
   const save = useMutation({
     mutationFn: async (d: Draft) => {
-      const row = { project_id: d.project_id, subject: d.subject.trim(), launch_date: d.launch_date || null, comment: d.comment.trim() };
+      const row: { status: string; assignee_id?: string | null; project_id: string; subject: string; launch_date: string | null; comment: string } = { status: d.status, project_id: d.project_id, subject: d.subject.trim(), launch_date: d.launch_date || null, comment: d.comment.trim() };
+      if (isManager) row.assignee_id = d.assignee_id || null;
       const { error } = d.id ? await supabase.from("letters").update(row).eq("id", d.id) : await supabase.from("letters").insert(row);
       if (error) throw error;
     },
@@ -62,12 +87,18 @@ function Index() {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["letters"] }); setDraft(null); },
   });
   const data = letters.data ?? [];
+  const ready = !!draft && !!draft.project_id && !!draft.subject.trim();
+  const pick = draft && ready && staff.data ? suggestAssignee({
+    employees: staff.data.employees, vacations: staff.data.vacations, letters: data,
+    weights: Object.fromEntries((weightsQ.data ?? []).map((w) => [w.status, w.weight])),
+    launchDate: draft.launch_date || null, excludeLetterId: draft.id,
+  }) : null;
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-10">
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold text-foreground">Задачи</h1>
-        <Button onClick={() => { save.reset(); setDraft({ project_id: "", subject: "", launch_date: "", comment: "" }); }}>Новое письмо</Button>
+        <Button onClick={() => { save.reset(); setDraft({ status: "Проект", assignee_id: "", project_id: "", subject: "", launch_date: "", comment: "" }); }}>Новое письмо</Button>
       </div>
       <div className="mt-6 rounded-lg border border-border">
         {letters.isLoading ? <p className="p-8 text-center text-muted-foreground">Загрузка…</p>
@@ -78,18 +109,18 @@ function Index() {
             {data.map((l, i) => (
               <li key={l.id} className={`grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4 p-3 ${i ? "border-t border-border" : ""}`}>
                 <div className="min-w-0">
-                <div className="font-medium text-foreground">{l.projects && <span className="mr-2 rounded bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">{l.projects.short_name || l.projects.name}</span>}{l.subject}</div>
-                <div className="text-sm text-muted-foreground">{l.launch_date ? `Запуск ${fmt(l.launch_date)}` : "Срок не указан"}</div>
+                <div className="font-medium text-foreground">{l.projects && <span className="mr-2 rounded bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">{l.projects.short_name || l.projects.name}</span>}{l.subject}<StatusBadge status={l.status} className="ml-2" /></div>
+                <div className="text-sm text-muted-foreground">{[l.launch_date ? `Запуск ${fmt(l.launch_date)}` : "Срок не указан", l.employees ? `Исполнитель: ${l.employees.name}` : "Исполнитель не назначен"].join(" · ")}</div>
                 {l.comment && <p className="mt-1 whitespace-pre-line text-sm text-muted-foreground">{l.comment}</p>}
                 </div>
-                <Button variant="outline" size="sm" onClick={() => { save.reset(); remove.reset(); setDraft({ id: l.id, project_id: l.project_id ?? "", subject: l.subject, launch_date: l.launch_date ?? "", comment: l.comment }); }}>Изменить</Button>
+                <Button variant="outline" size="sm" onClick={() => { save.reset(); remove.reset(); setDraft({ id: l.id, status: l.status, assignee_id: l.assignee_id ?? "", project_id: l.project_id ?? "", subject: l.subject, launch_date: l.launch_date ?? "", comment: l.comment }); }}>Изменить</Button>
               </li>
             ))}
           </ul>
         )}
       </div>
       <Dialog open={!!draft} onOpenChange={(o) => !o && setDraft(null)}>
-        <DialogContent>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle>{draft?.id ? "Изменить письмо" : "Новое письмо"}</DialogTitle></DialogHeader>
           {draft && (
             <form id="letter-form" className="grid min-w-0 gap-4" onSubmit={(ev) => { ev.preventDefault(); if (draft.project_id && draft.subject.trim()) save.mutate(draft); }}>
@@ -102,16 +133,53 @@ function Index() {
               </div>
               <div className="grid gap-2"><Label htmlFor="letter-subject">Тема</Label><Input id="letter-subject" required value={draft.subject} onChange={(e) => setDraft({ ...draft, subject: e.target.value })} /></div>
               <div className="grid gap-2"><Label htmlFor="letter-date">Срок запуска</Label><Input id="letter-date" type="date" value={draft.launch_date} onChange={(e) => setDraft({ ...draft, launch_date: e.target.value })} /></div>
+              <div className="grid gap-2">
+                <Label htmlFor="letter-status">Статус</Label>
+                <select id="letter-status" value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value })} className="h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs">
+                  {statuses.map((s) => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </div>
               <div className="grid gap-2"><Label htmlFor="letter-comment">Комментарий</Label><Textarea id="letter-comment" rows={3} value={draft.comment} onChange={(e) => setDraft({ ...draft, comment: e.target.value })} /></div>
+              {pick && (
+                <section className="grid gap-3 rounded-md border border-border bg-muted/40 p-3 text-sm" aria-label="Предложенный исполнитель">
+                  <div>
+                    <div className="font-medium text-foreground">Предлагаем: {pick.suggested ? pick.suggested.name : "некого — все в отпуске"}</div>
+                    <div className="text-muted-foreground">Наименьшая загрузка{draft.launch_date ? ` среди тех, кто не в отпуске ${fmt(draft.launch_date)}` : ""}; при равенстве — меньше писем с ненулевым весом, затем по алфавиту.</div>
+                  </div>
+                  <ul className="grid gap-2">
+                    {pick.candidates.map((c) => (
+                      <li key={c.employee.id}>
+                        <div className={c.employee.id === pick.suggested?.id ? "font-semibold text-foreground" : "text-foreground"}>{c.employee.name} — загрузка {c.load}{c.items.length ? `, писем с весом: ${c.weighted}` : ""}</div>
+                        {c.items.length > 0 && <div className="text-xs text-muted-foreground">{c.items.map((it) => `«${it.subject}» — ${it.status} (${it.weight})`).join("; ")}</div>}
+                      </li>
+                    ))}
+                  </ul>
+                  {pick.skipped.length > 0 && <div className="text-muted-foreground">В отпуске на дату запуска, пропущены: {pick.skipped.map((s) => s.employee.name).join(", ")}</div>}
+                  {isManager ? (
+                    <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+                      <select aria-label="Исполнитель" value={draft.assignee_id} onChange={(e) => setDraft({ ...draft, assignee_id: e.target.value })} className="h-9 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm shadow-xs">
+                        <option value="">Не назначен</option>
+                        {(staff.data?.employees ?? []).map((e) => <option key={e.id} value={e.id}>{e.name}{e.id === pick.suggested?.id ? " (предложен)" : ""}</option>)}
+                      </select>
+                      <Button type="button" variant="secondary" disabled={!pick.suggested} onClick={() => pick.suggested && setDraft({ ...draft, assignee_id: pick.suggested.id })}>Принять предложение</Button>
+                    </div>
+                  ) : <div className="text-muted-foreground">Назначает исполнителя руководитель.</div>}
+                </section>
+              )}
               {save.isError && <p className="text-sm text-destructive">Не удалось сохранить</p>}
             </form>
           )}
           <DialogFooter className="gap-2">
             {draft?.id && <Button type="button" variant="destructive" className="sm:mr-auto" disabled={remove.isPending} onClick={() => { if (draft.id && confirm("Удалить письмо?")) remove.mutate(draft.id); }}>Удалить</Button>}
             {remove.isError && <p className="text-sm text-destructive">Не удалось удалить</p>}
-            <Button type="submit" form="letter-form" disabled={save.isPending}>Сохранить</Button></DialogFooter>
+            <Button type="submit" form="letter-form" disabled={save.isPending}>{isManager && draft?.assignee_id ? "Назначить" : "Сохранить"}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
     </main>
   );
+}
+
+function StatusBadge({ status, className = "" }: { status: string; className?: string }) {
+  const bg = STATUS_COLORS[status] ?? "#e6e6e6";
+  return <span className={`inline-block rounded px-1.5 py-0.5 align-middle text-xs font-medium ${className}`} style={{ background: bg, color: statusTextColor(bg) }}>{status}</span>;
 }

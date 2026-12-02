@@ -50,40 +50,60 @@ export type Database = {
       }
       letters: {
         Row: {
+          assignee_id: string | null
           comment: string
           created_at: string
           id: string
           launch_date: string | null
           project_id: string | null
+          status: string
           subject: string
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          assignee_id?: string | null
           comment?: string
           created_at?: string
           id?: string
           launch_date?: string | null
           project_id?: string | null
+          status?: string
           subject: string
           updated_at?: string
         }
         Update: {
+          assignee_id?: string | null
           comment?: string
           created_at?: string
           id?: string
           launch_date?: string | null
           project_id?: string | null
+          status?: string
           subject?: string
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "letters_assignee_id_fkey"
+            columns: ["assignee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "letters_project_id_fkey"
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "letters_status_fkey"
+            columns: ["status"]
+            isOneToOne: false
+            referencedRelation: "status_weights"
+            referencedColumns: ["status"]
           },
         ]
       }
@@ -118,6 +138,50 @@ export type Database = {
           name?: string
           short_name?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      status_weights: {
+        Row: {
+          created_at: string
+          position: number
+          status: string
+          updated_at: string
+          weight: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          position?: number
+          status: string
+          updated_at?: string
+          weight: number
+        }
+        Update: {
+          created_at?: string
+          position?: number
+          status?: string
+          updated_at?: string
+          weight?: number
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
         }
         Relationships: []
       }
@@ -165,7 +229,7 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
-      [_ in never]: never
+      app_role: "manager"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -292,6 +356,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["manager"],
+    },
   },
 } as const

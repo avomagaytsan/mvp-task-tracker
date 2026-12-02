@@ -34,6 +34,13 @@ export function SiteHeader() {
           >
             Проекты
           </Link>
+          <Link
+            to="/settings"
+            className="text-muted-foreground transition-colors hover:text-foreground"
+            activeProps={{ className: "text-foreground font-medium" }}
+          >
+            Настройки
+          </Link>
           <SignOutButton />
         </nav>
       </div>
