@@ -9,7 +9,7 @@ export const Route = createFileRoute("/metrics")({
   component: MetricsPage,
 });
 
-type Row = Record<string, any>;
+type Row = any;
 const VIEWS = ["metrics_acceptance", "metrics_assign_time", "metrics_employee_load", "metrics_load_spread", "metrics_prep_duration", "metrics_status_time", "metrics_flow"] as const;
 const NO_DATA = "Недостаточно данных";
 const fmt = (n: number) => n.toLocaleString("ru-RU", { maximumFractionDigits: 1 });
@@ -37,9 +37,9 @@ function MetricsPage() {
     enabled: isManager,
     queryFn: async () => {
       const res = await Promise.all(VIEWS.map((v) => (supabase.from as any)(v).select("*").eq("include_demo", demo)));
-      const out: Record<string, Row[]> = {};
+      const out: any = {};
       res.forEach((r: { data: Row[] | null; error: Error | null }, i) => { if (r.error) throw r.error; out[VIEWS[i]!] = r.data ?? []; });
-      return out;
+      return out as Record<(typeof VIEWS)[number], Row[]>;
     },
   });
   if (!isManager) return <main className="mx-auto max-w-6xl px-4 py-10 text-muted-foreground">Страница доступна только руководителю.</main>;
