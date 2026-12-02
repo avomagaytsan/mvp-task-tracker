@@ -12,9 +12,10 @@ export const Route = createFileRoute("/employees")({
   component: EmployeesPage,
 });
 
-type Employee = { id: string; name: string; role: string; vacation_from: string | null; vacation_to: string | null };
-type Draft = { id?: string; name: string; role: string; vacation_from: string; vacation_to: string };
-const empty: Draft = { name: "", role: "", vacation_from: "", vacation_to: "" };
+type Vac = { date_from: string; date_to: string };
+type Employee = { id: string; name: string; role: string; vacations: Vac[] };
+type Draft = { id?: string; name: string; role: string; vacations: Vac[] };
+const empty: Draft = { name: "", role: "", vacations: [] };
 
 const fmt = (d: string | null) => (d ? new Date(d + "T00:00:00").toLocaleDateString("ru-RU") : "");
 
@@ -24,20 +25,36 @@ function EmployeesPage() {
   const { data = [], isLoading, error } = useQuery({
     queryKey: ["employees"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("employees").select("*").order("name");
+      const { data, error } = await supabase.from("employees").select("id, name, role, vacations(date_from, date_to)").order("name");
       if (error) throw error;
-      return data as Employee[];
+      return (data as Employee[]).map((e) => ({ ...e, vacations: [...e.vacations].sort((a, b) => a.date_from.localeCompare(b.date_from)) }));
     },
   });
   const save = useMutation({
     mutationFn: async (d: Draft) => {
-      const row = { name: d.name.trim(), role: d.role.trim(), vacation_from: d.vacation_from || null, vacation_to: d.vacation_to || null };
-      const { error } = d.id ? await supabase.from("employees").update(row).eq("id", d.id) : await supabase.from("employees").insert(row);
-      if (error) throw error;
+      const row = { name: d.name.trim(), role: d.role.trim() };
+      let id = d.id;
+      if (id) {
+        const { error } = await supabase.from("employees").update(row).eq("id", id);
+        if (error) throw error;
+        const { error: delErr } = await supabase.from("vacations").delete().eq("employee_id", id);
+        if (delErr) throw delErr;
+      } else {
+        const { data, error } = await supabase.from("employees").insert(row).select("id").single();
+        if (error) throw error;
+        id = data.id;
+      }
+      const vacs = d.vacations.filter((v) => v.date_from && v.date_to).map((v) => ({ ...v, employee_id: id! }));
+      if (vacs.length) {
+        const { error } = await supabase.from("vacations").insert(vacs);
+        if (error) throw error;
+      }
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["employees"] }); setDraft(null); },
   });
-  const badDates = !!draft && !!draft.vacation_from && !!draft.vacation_to && draft.vacation_to < draft.vacation_from;
+  const badDates = !!draft && draft.vacations.some((v) => v.date_from && v.date_to && v.date_to < v.date_from);
+  const incomplete = !!draft && draft.vacations.some((v) => !v.date_from !== !v.date_to);
+  const setVac = (i: number, patch: Partial<Vac>) => draft && setDraft({ ...draft, vacations: draft.vacations.map((v, j) => (j === i ? { ...v, ...patch } : v)) });
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-10">
@@ -52,16 +69,16 @@ function EmployeesPage() {
           : (
           <table className="w-full text-sm">
             <thead className="bg-muted text-left text-muted-foreground">
-              <tr><th className="p-3 font-medium">Имя</th><th className="p-3 font-medium">Роль</th><th className="p-3 font-medium">Отпуск</th><th className="p-3" /></tr>
+              <tr><th className="p-3 font-medium">Имя</th><th className="p-3 font-medium">Роль</th><th className="p-3 font-medium">Отпуска</th><th className="p-3" /></tr>
             </thead>
             <tbody>
               {data.map((e) => (
                 <tr key={e.id} className="border-t border-border">
                   <td className="p-3 font-medium text-foreground">{e.name}</td>
                   <td className="p-3">{e.role || "—"}</td>
-                  <td className="p-3">{e.vacation_from || e.vacation_to ? `с ${fmt(e.vacation_from) || "…"} по ${fmt(e.vacation_to) || "…"}` : "—"}</td>
+                  <td className="p-3">{e.vacations.length ? e.vacations.map((v, i) => <div key={i}>с {fmt(v.date_from)} по {fmt(v.date_to)}</div>) : "—"}</td>
                   <td className="p-3 text-right">
-                    <Button variant="outline" size="sm" onClick={() => setDraft({ id: e.id, name: e.name, role: e.role, vacation_from: e.vacation_from ?? "", vacation_to: e.vacation_to ?? "" })}>Изменить</Button>
+                    <Button variant="outline" size="sm" onClick={() => setDraft({ id: e.id, name: e.name, role: e.role, vacations: e.vacations.map((v) => ({ ...v })) })}>Изменить</Button>
                   </td>
                 </tr>
               ))}
@@ -73,13 +90,22 @@ function EmployeesPage() {
         <DialogContent>
           <DialogHeader><DialogTitle>{draft?.id ? "Изменить сотрудника" : "Новый сотрудник"}</DialogTitle></DialogHeader>
           {draft && (
-            <form id="emp-form" className="grid gap-4" onSubmit={(ev) => { ev.preventDefault(); if (draft.name.trim() && !badDates) save.mutate(draft); }}>
+            <form id="emp-form" className="grid gap-4" onSubmit={(ev) => { ev.preventDefault(); if (draft.name.trim() && !badDates && !incomplete) save.mutate(draft); }}>
               <div className="grid gap-2"><Label htmlFor="emp-name">Имя</Label><Input id="emp-name" required value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></div>
               <div className="grid gap-2"><Label htmlFor="emp-role">Роль</Label><Input id="emp-role" value={draft.role} onChange={(e) => setDraft({ ...draft, role: e.target.value })} /></div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="grid gap-2"><Label htmlFor="emp-from">Отпуск с</Label><Input id="emp-from" type="date" value={draft.vacation_from} onChange={(e) => setDraft({ ...draft, vacation_from: e.target.value })} /></div>
-                <div className="grid gap-2"><Label htmlFor="emp-to">Отпуск по</Label><Input id="emp-to" type="date" value={draft.vacation_to} onChange={(e) => setDraft({ ...draft, vacation_to: e.target.value })} /></div>
+              <div className="grid gap-2">
+                <span className="text-sm font-medium">Отпуска</span>
+                {draft.vacations.length === 0 && <p className="text-sm text-muted-foreground">Отпусков пока нет</p>}
+                {draft.vacations.map((v, i) => (
+                  <div key={i} className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
+                    <div className="grid gap-1"><Label htmlFor={`vac-from-${i}`} className="text-xs text-muted-foreground">С</Label><Input id={`vac-from-${i}`} type="date" value={v.date_from} onChange={(e) => setVac(i, { date_from: e.target.value })} /></div>
+                    <div className="grid gap-1"><Label htmlFor={`vac-to-${i}`} className="text-xs text-muted-foreground">По</Label><Input id={`vac-to-${i}`} type="date" value={v.date_to} onChange={(e) => setVac(i, { date_to: e.target.value })} /></div>
+                    <Button type="button" variant="ghost" size="sm" aria-label="Удалить отпуск" onClick={() => setDraft({ ...draft, vacations: draft.vacations.filter((_, j) => j !== i) })}>✕</Button>
+                  </div>
+                ))}
+                <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => setDraft({ ...draft, vacations: [...draft.vacations, { date_from: "", date_to: "" }] })}>+ Добавить отпуск</Button>
               </div>
+              {incomplete && <p className="text-sm text-destructive">Укажите обе даты у каждого отпуска</p>}
               {badDates && <p className="text-sm text-destructive">Дата окончания отпуска раньше даты начала</p>}
               {save.isError && <p className="text-sm text-destructive">Не удалось сохранить</p>}
             </form>

@@ -1,0 +1,11 @@
+CREATE TABLE public.vacations (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), employee_id uuid NOT NULL REFERENCES public.employees(id) ON DELETE CASCADE, date_from date NOT NULL, date_to date NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX vacations_employee_id_idx ON public.vacations(employee_id);
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.vacations TO authenticated;
+GRANT ALL ON public.vacations TO service_role;
+ALTER TABLE public.vacations ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Signed-in users can view vacations" ON public.vacations FOR SELECT TO authenticated USING ((select auth.uid()) IS NOT NULL);
+CREATE POLICY "Signed-in users can add vacations" ON public.vacations FOR INSERT TO authenticated WITH CHECK ((select auth.uid()) IS NOT NULL);
+CREATE POLICY "Signed-in users can edit vacations" ON public.vacations FOR UPDATE TO authenticated USING ((select auth.uid()) IS NOT NULL) WITH CHECK ((select auth.uid()) IS NOT NULL);
+CREATE POLICY "Signed-in users can delete vacations" ON public.vacations FOR DELETE TO authenticated USING ((select auth.uid()) IS NOT NULL);
+CREATE TRIGGER vacations_updated_at BEFORE UPDATE ON public.vacations FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+INSERT INTO public.vacations (employee_id, date_from, date_to) SELECT id, COALESCE(vacation_from, vacation_to), COALESCE(vacation_to, vacation_from) FROM public.employees WHERE vacation_from IS NOT NULL OR vacation_to IS NOT NULL;
