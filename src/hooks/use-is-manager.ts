@@ -1,16 +1,21 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
-export function useIsManager() {
-  const q = useQuery({
-    queryKey: ["is-manager"],
-    queryFn: async () => {
+export type AppRole = "manager" | "employee" | "none";
+
+export function useMyRole(userId?: string | null) {
+  return useQuery({
+    queryKey: ["my-role", userId ?? "me"],
+    queryFn: async (): Promise<AppRole> => {
       const { data: u } = await supabase.auth.getUser();
-      if (!u.user) return false;
-      const { data, error } = await supabase.from("user_roles").select("role").eq("user_id", u.user.id).eq("role", "manager");
+      if (!u.user) return "none";
+      const { data, error } = await supabase.from("user_roles").select("role").eq("user_id", u.user.id).maybeSingle();
       if (error) throw error;
-      return (data ?? []).length > 0;
+      return (data?.role as AppRole | undefined) ?? "none";
     },
   });
-  return q.data ?? false;
+}
+
+export function useIsManager() {
+  return useMyRole().data === "manager";
 }

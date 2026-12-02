@@ -120,6 +120,39 @@ export type Database = {
           },
         ]
       }
+      profiles: {
+        Row: {
+          created_at: string
+          email: string
+          employee_id: string | null
+          id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email?: string
+          employee_id?: string | null
+          id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          employee_id?: string | null
+          id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profiles_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       projects: {
         Row: {
           city: string
@@ -242,7 +275,7 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
-      app_role: "manager"
+      app_role: "manager" | "employee" | "none"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -370,7 +403,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["manager"],
+      app_role: ["manager", "employee", "none"],
     },
   },
 } as const

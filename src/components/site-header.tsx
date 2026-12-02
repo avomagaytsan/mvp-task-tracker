@@ -1,14 +1,17 @@
 import { Link } from "@tanstack/react-router";
 import { SignOutButton } from "./auth-gate";
+import { useIsManager } from "@/hooks/use-is-manager";
 
 const items = [
   { to: "/", label: "Задачи", exact: true },
   { to: "/projects", label: "Проекты" },
   { to: "/employees", label: "Сотрудники" },
   { to: "/settings", label: "Настройки" },
+  { to: "/access", label: "Доступ", managerOnly: true },
 ] as const;
 
 export function SiteHeader() {
+  const isManager = useIsManager();
   return (
     <header className="border-b border-border bg-background">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4">
@@ -19,7 +22,7 @@ export function SiteHeader() {
           <span className="truncate font-display text-base font-semibold tracking-tight text-foreground">Трекер рассылок</span>
         </Link>
         <nav className="flex h-full items-stretch gap-5 overflow-x-auto text-sm">
-          {items.map((i) => (
+          {items.filter((i) => !("managerOnly" in i) || isManager).map((i) => (
             <Link
               key={i.to}
               to={i.to}

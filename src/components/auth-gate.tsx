@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useMyRole } from "@/hooks/use-is-manager";
 
 export function AuthGate({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
@@ -20,7 +21,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   }, []);
 
   if (session === undefined) return <p className="p-10 text-center text-muted-foreground">Загрузка…</p>;
-  if (session) return <>{children}</>;
+  if (session) return <RoleGate userId={session.user.id}>{children}</RoleGate>;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,4 +59,17 @@ export function SignOutButton() {
   }, []);
   if (!on) return null;
   return <button className="text-muted-foreground hover:text-foreground" onClick={() => supabase.auth.signOut()}>Выйти</button>;
+}
+
+function RoleGate({ userId, children }: { userId: string; children: ReactNode }) {
+  const role = useMyRole(userId);
+  if (role.isLoading) return <p className="p-10 text-center text-muted-foreground">Загрузка…</p>;
+  if (role.data === "manager" || role.data === "employee") return <>{children}</>;
+  return (
+    <main className="mx-auto max-w-md px-4 py-16 text-center">
+      <h1 className="font-display text-xl font-semibold text-foreground">Доступ закрыт</h1>
+      <p className="mt-3 text-muted-foreground">Ожидайте, пока руководитель откроет доступ</p>
+      <Button variant="outline" className="mt-6" onClick={() => role.refetch()}>Проверить ещё раз</Button>
+    </main>
+  );
 }
