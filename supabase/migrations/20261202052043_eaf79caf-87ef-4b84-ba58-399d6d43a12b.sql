@@ -1,0 +1,17 @@
+CREATE TABLE public.employees (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text NOT NULL, role text NOT NULL DEFAULT '', vacation_from date, vacation_to date, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now());
+GRANT SELECT, INSERT, UPDATE ON public.employees TO anon, authenticated;
+GRANT ALL ON public.employees TO service_role;
+ALTER TABLE public.employees ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Anyone can view employees" ON public.employees FOR SELECT TO anon, authenticated USING (true);
+CREATE POLICY "Anyone can add employees" ON public.employees FOR INSERT TO anon, authenticated WITH CHECK (true);
+CREATE POLICY "Anyone can edit employees" ON public.employees FOR UPDATE TO anon, authenticated USING (true) WITH CHECK (true);
+CREATE TABLE public.projects (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now());
+GRANT SELECT, INSERT, UPDATE ON public.projects TO anon, authenticated;
+GRANT ALL ON public.projects TO service_role;
+ALTER TABLE public.projects ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Anyone can view projects" ON public.projects FOR SELECT TO anon, authenticated USING (true);
+CREATE POLICY "Anyone can add projects" ON public.projects FOR INSERT TO anon, authenticated WITH CHECK (true);
+CREATE POLICY "Anyone can edit projects" ON public.projects FOR UPDATE TO anon, authenticated USING (true) WITH CHECK (true);
+CREATE OR REPLACE FUNCTION public.update_updated_at_column() RETURNS trigger LANGUAGE plpgsql SET search_path = public AS $$ BEGIN NEW.updated_at = now(); RETURN NEW; END; $$;
+CREATE TRIGGER employees_updated_at BEFORE UPDATE ON public.employees FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+CREATE TRIGGER projects_updated_at BEFORE UPDATE ON public.projects FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();

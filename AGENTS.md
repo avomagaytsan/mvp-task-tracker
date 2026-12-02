@@ -28,3 +28,5 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+- Data pages (employees, projects) read/write Supabase directly from the browser via React Query; tables are open to anon until sign-in is added — why: no auth yet, simplest working skeleton.

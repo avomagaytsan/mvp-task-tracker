@@ -14,9 +14,24 @@ export function SiteHeader() {
           <Link
             to="/"
             className="text-muted-foreground transition-colors hover:text-foreground"
+            activeOptions={{ exact: true }}
             activeProps={{ className: "text-foreground font-medium" }}
           >
             Задачи
+          </Link>
+          <Link
+            to="/employees"
+            className="text-muted-foreground transition-colors hover:text-foreground"
+            activeProps={{ className: "text-foreground font-medium" }}
+          >
+            Сотрудники
+          </Link>
+          <Link
+            to="/projects"
+            className="text-muted-foreground transition-colors hover:text-foreground"
+            activeProps={{ className: "text-foreground font-medium" }}
+          >
+            Проекты
           </Link>
         </nav>
       </div>
