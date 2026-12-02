@@ -29,7 +29,7 @@ type Letter = { id: string; subject: string; status: string; assignee_id: string
 type Draft = { id?: string; orig_date?: string; status: string; assignee_id: string; project_id: string; subject: string; launch_date: string; comment: string };
 const MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
 const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
-type Errs = Partial<Record<"project" | "subject" | "date", string>>;
+type Errs = Partial<Record<"project" | "subject" | "date", string | undefined>>;
 function validate(d: Draft): Errs {
   const e: Errs = {};
   if (!d.project_id) e.project = "Выберите проект";
