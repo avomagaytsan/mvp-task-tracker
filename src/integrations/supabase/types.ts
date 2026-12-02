@@ -23,8 +23,6 @@ export type Database = {
           position: number
           role: string
           updated_at: string
-          vacation_from: string | null
-          vacation_to: string | null
         }
         ComputedFields: never
         Insert: {
@@ -35,8 +33,6 @@ export type Database = {
           position?: number
           role?: string
           updated_at?: string
-          vacation_from?: string | null
-          vacation_to?: string | null
         }
         Update: {
           created_at?: string
@@ -46,8 +42,6 @@ export type Database = {
           position?: number
           role?: string
           updated_at?: string
-          vacation_from?: string | null
-          vacation_to?: string | null
         }
         Relationships: []
       }
