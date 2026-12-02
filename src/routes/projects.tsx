@@ -6,13 +6,25 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { projectDeleteBlockReason, projectDeleteError } from "@/lib/project-deletion";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/projects")({
-  head: () => ({ meta: [{ title: "Проекты · Трекер рассылок" }, { name: "description", content: "Список проектов отдела" }] }),
+  head: () => ({
+    meta: [
+      { title: "Проекты · Трекер рассылок" },
+      { name: "description", content: "Список проектов отдела" },
+      { property: "og:title", content: "Проекты · Трекер рассылок" },
+      { property: "og:description", content: "Список проектов отдела" },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
   component: ProjectsPage,
 });
 
-type Project = { id: string; name: string; short_name: string; city: string; date_from: string | null; date_to: string | null; is_demo: boolean };
+type Project = { id: string; name: string; short_name: string; city: string; date_from: string | null; date_to: string | null; is_demo: boolean; letters: { count: number }[] };
 type Draft = { id?: string; name: string; short_name: string; city: string; date_from: string; date_to: string; is_demo: boolean };
 const MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
 const parts = (d: string) => { const [y = 0, m = 1, day = 1] = d.split("-").map(Number); return { y, m, day }; };
@@ -34,11 +46,12 @@ const period = (p: Project) => {
 function ProjectsPage() {
   const qc = useQueryClient();
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [deleting, setDeleting] = useState<Project | null>(null);
   const [onlyDemo, setOnlyDemo] = useState(false);
   const { data = [], isLoading, error } = useQuery({
     queryKey: ["projects"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("projects").select("id, name, short_name, city, date_from, date_to, is_demo").order("date_from", { ascending: true }).order("name");
+      const { data, error } = await supabase.from("projects").select("id, name, short_name, city, date_from, date_to, is_demo, letters(count)").order("date_from", { ascending: true }).order("name");
       if (error) throw error;
       return data as Project[];
     },
@@ -50,6 +63,23 @@ function ProjectsPage() {
       if (error) throw error;
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["projects"] }); setDraft(null); },
+  });
+
+  const remove = useMutation({
+    mutationFn: async (p: Project) => {
+      const { error } = await supabase.from("projects").delete().eq("id", p.id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["projects"] });
+      qc.invalidateQueries({ queryKey: ["projects-options"] });
+      setDeleting(null);
+      toast.success("Проект удалён");
+    },
+    onError: (error) => {
+      setDeleting(null);
+      toast.error(projectDeleteError(error));
+    },
   });
 
   const badDates = !!draft && !!draft.date_from && !!draft.date_to && draft.date_to < draft.date_from;
@@ -75,7 +105,10 @@ function ProjectsPage() {
             {data.filter((p) => !onlyDemo || p.is_demo).map((p, i) => (
               <li key={p.id} className={`flex items-center justify-between gap-4 p-3 ${i ? "border-t border-border" : ""}`}>
                 <div className="min-w-0"><div className="truncate font-medium text-foreground">{p.short_name && <span className="mr-2 rounded bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">{p.short_name}</span>}{p.name}{p.is_demo && <span className="ml-2 rounded-sm border border-border bg-muted px-1.5 py-0.5 align-middle text-[11px] font-medium text-muted-foreground">учебная</span>}</div>{(p.city || period(p)) && <div className="text-sm text-muted-foreground">{[p.city, period(p)].filter(Boolean).join(" · ")}</div>}</div>
-                <Button variant="outline" size="sm" className="shrink-0" onClick={() => setDraft({ id: p.id, name: p.name, short_name: p.short_name, city: p.city, date_from: p.date_from ?? "", date_to: p.date_to ?? "", is_demo: p.is_demo })}>Изменить</Button>
+                <div className="flex shrink-0 gap-2">
+                  <Button variant="outline" size="sm" onClick={() => setDraft({ id: p.id, name: p.name, short_name: p.short_name, city: p.city, date_from: p.date_from ?? "", date_to: p.date_to ?? "", is_demo: p.is_demo })}>Изменить</Button>
+                  <Button variant="outline" size="sm" disabled={!!projectDeleteBlockReason(p.letters[0]?.count ?? 0) || remove.isPending} title={projectDeleteBlockReason(p.letters[0]?.count ?? 0) ?? undefined} onClick={() => setDeleting(p)}>Удалить</Button>
+                </div>
               </li>
             ))}
           </ul>
@@ -101,6 +134,20 @@ function ProjectsPage() {
           <DialogFooter><Button type="submit" form="proj-form" disabled={save.isPending}>Сохранить</Button></DialogFooter>
         </DialogContent>
       </Dialog>
+      <AlertDialog open={!!deleting} onOpenChange={(open) => !open && !remove.isPending && setDeleting(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Удалить проект?</AlertDialogTitle>
+            <AlertDialogDescription>Проект «{deleting?.name}» будет удалён без возможности восстановления.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={remove.isPending}>Отмена</AlertDialogCancel>
+            <AlertDialogAction disabled={remove.isPending} className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={(event) => { event.preventDefault(); if (deleting) remove.mutate(deleting); }}>
+              {remove.isPending ? "Удаляем…" : "Удалить"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </main>
   );
 }
