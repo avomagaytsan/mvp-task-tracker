@@ -117,7 +117,7 @@ function Index() {
   const [fStatus, setFStatus] = useState("");
   const [hideLaunched, setHideLaunched] = useState(false);
   const shown = data.filter((l) => (!fProject || l.project_id === fProject) && (!fEmp || (fEmp === "none" ? !l.assignee_id : l.assignee_id === fEmp)) && (!fStatus || l.status === fStatus) && (!hideLaunched || l.status !== "Запущено"));
-  const sel = "h-9 min-w-0 rounded-md border border-input bg-background px-3 text-sm shadow-xs";
+  const sel = "h-9 w-44 min-w-0 shrink-0 rounded-md border border-input bg-background px-3 text-sm shadow-xs";
   const ready = !!draft && !!draft.project_id && !!draft.subject.trim();
   const bad = "border-destructive ring-1 ring-destructive";
   const errText = (m?: string) => m ? <p className="text-sm text-destructive">{m}</p> : null;
@@ -135,7 +135,7 @@ function Index() {
         <h1 className="text-2xl font-semibold text-foreground">Задачи</h1>
         <Button onClick={() => { save.reset(); setErrs({}); setDraft({ status: "Проект", assignee_id: "", project_id: "", subject: "", launch_date: "", comment: "" }); }}>Новое письмо</Button>
       </div>
-      <div className="mt-6 flex flex-wrap gap-2">
+      <div className="mt-6 flex flex-wrap items-center gap-2">
         <select aria-label="Фильтр по проекту" value={fProject} onChange={(e) => setFProject(e.target.value)} className={sel}>
           <option value="">Все проекты</option>
           {(projects.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.short_name || p.name}</option>)}
@@ -149,10 +149,10 @@ function Index() {
           <option value="">Все статусы</option>
           {statuses.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
-        <Button variant="outline" aria-pressed={hideLaunched} onClick={() => setHideLaunched((v) => !v)} className={hideLaunched ? "border-foreground/30 bg-muted text-foreground" : "text-muted-foreground"}>
+        <Button variant="outline" aria-pressed={hideLaunched} onClick={() => setHideLaunched((v) => !v)} className={`h-9 shrink-0 px-3 shadow-xs ${hideLaunched ? "border-foreground/30 bg-muted text-foreground" : "text-muted-foreground"}`}>
           {hideLaunched ? "Запущенные скрыты" : "Скрыть запущенные письма"}
         </Button>
-        {(fProject || fEmp || fStatus || hideLaunched) && <Button variant="ghost" onClick={() => { setFProject(""); setFEmp(""); setFStatus(""); setHideLaunched(false); }}>Сбросить</Button>}
+        {(fProject || fEmp || fStatus || hideLaunched) && <Button variant="ghost" className="h-9 shrink-0 px-3" onClick={() => { setFProject(""); setFEmp(""); setFStatus(""); setHideLaunched(false); }}>Сбросить</Button>}
       </div>
             <div className="mt-3 rounded-lg border border-border bg-card">
         {letters.isLoading ? <p className="p-8 text-center text-muted-foreground">Загрузка…</p>
