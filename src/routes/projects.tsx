@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { projectDeleteBlockReason, projectDeleteError } from "@/lib/project-deletion";
+import { projectDeleteConsequence, projectDeleteError } from "@/lib/project-deletion";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/projects")({
@@ -107,7 +107,7 @@ function ProjectsPage() {
                 <div className="min-w-0"><div className="truncate font-medium text-foreground">{p.short_name && <span className="mr-2 rounded bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">{p.short_name}</span>}{p.name}{p.is_demo && <span className="ml-2 rounded-sm border border-border bg-muted px-1.5 py-0.5 align-middle text-[11px] font-medium text-muted-foreground">учебная</span>}</div>{(p.city || period(p)) && <div className="text-sm text-muted-foreground">{[p.city, period(p)].filter(Boolean).join(" · ")}</div>}</div>
                 <div className="flex shrink-0 gap-2">
                   <Button variant="outline" size="sm" onClick={() => setDraft({ id: p.id, name: p.name, short_name: p.short_name, city: p.city, date_from: p.date_from ?? "", date_to: p.date_to ?? "", is_demo: p.is_demo })}>Изменить</Button>
-                  <Button variant="outline" size="sm" disabled={!!projectDeleteBlockReason(p.letters[0]?.count ?? 0) || remove.isPending} title={projectDeleteBlockReason(p.letters[0]?.count ?? 0) ?? undefined} onClick={() => setDeleting(p)}>Удалить</Button>
+                  <Button variant="outline" size="sm" disabled={remove.isPending} onClick={() => setDeleting(p)}>Удалить</Button>
                 </div>
               </li>
             ))}
@@ -138,7 +138,7 @@ function ProjectsPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Удалить проект?</AlertDialogTitle>
-            <AlertDialogDescription>Проект «{deleting?.name}» будет удалён без возможности восстановления.</AlertDialogDescription>
+            <AlertDialogDescription>Проект «{deleting?.name}». {projectDeleteConsequence(deleting?.letters[0]?.count ?? 0)}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={remove.isPending}>Отмена</AlertDialogCancel>
