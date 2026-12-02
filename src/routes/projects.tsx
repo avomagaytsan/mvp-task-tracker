@@ -12,8 +12,8 @@ export const Route = createFileRoute("/projects")({
   component: ProjectsPage,
 });
 
-type Project = { id: string; name: string; date_from: string | null; date_to: string | null };
-type Draft = { id?: string; name: string; date_from: string; date_to: string };
+type Project = { id: string; name: string; short_name: string; date_from: string | null; date_to: string | null };
+type Draft = { id?: string; name: string; short_name: string; date_from: string; date_to: string };
 const fmt = (d: string | null) => (d ? new Date(d + "T00:00:00").toLocaleDateString("ru-RU") : "");
 const period = (p: Project) => (p.date_from || p.date_to ? `${p.date_from ? "с " + fmt(p.date_from) : ""}${p.date_to ? " по " + fmt(p.date_to) : ""}`.trim() : "");
 
@@ -23,14 +23,14 @@ function ProjectsPage() {
   const { data = [], isLoading, error } = useQuery({
     queryKey: ["projects"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("projects").select("id, name, date_from, date_to").order("name");
+      const { data, error } = await supabase.from("projects").select("id, name, short_name, date_from, date_to").order("name");
       if (error) throw error;
       return data as Project[];
     },
   });
   const save = useMutation({
     mutationFn: async (d: Draft) => {
-      const row = { name: d.name.trim(), date_from: d.date_from || null, date_to: d.date_to || null };
+      const row = { name: d.name.trim(), short_name: d.short_name.trim(), date_from: d.date_from || null, date_to: d.date_to || null };
       const { error } = d.id ? await supabase.from("projects").update(row).eq("id", d.id) : await supabase.from("projects").insert(row);
       if (error) throw error;
     },
@@ -43,7 +43,7 @@ function ProjectsPage() {
     <main className="mx-auto max-w-6xl px-4 py-10">
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold text-foreground">Проекты</h1>
-        <Button onClick={() => setDraft({ name: "", date_from: "", date_to: "" })}>Добавить проект</Button>
+        <Button onClick={() => setDraft({ name: "", short_name: "", date_from: "", date_to: "" })}>Добавить проект</Button>
       </div>
       <div className="mt-6 rounded-lg border border-border">
         {isLoading ? <p className="p-8 text-center text-muted-foreground">Загрузка…</p>
@@ -53,8 +53,8 @@ function ProjectsPage() {
           <ul>
             {data.map((p, i) => (
               <li key={p.id} className={`flex items-center justify-between gap-4 p-3 ${i ? "border-t border-border" : ""}`}>
-                <div className="min-w-0"><div className="truncate font-medium text-foreground">{p.name}</div>{period(p) && <div className="text-sm text-muted-foreground">{period(p)}</div>}</div>
-                <Button variant="outline" size="sm" className="shrink-0" onClick={() => setDraft({ id: p.id, name: p.name, date_from: p.date_from ?? "", date_to: p.date_to ?? "" })}>Изменить</Button>
+                <div className="min-w-0"><div className="truncate font-medium text-foreground">{p.short_name && <span className="mr-2 rounded bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">{p.short_name}</span>}{p.name}</div>{period(p) && <div className="text-sm text-muted-foreground">{period(p)}</div>}</div>
+                <Button variant="outline" size="sm" className="shrink-0" onClick={() => setDraft({ id: p.id, name: p.name, short_name: p.short_name, date_from: p.date_from ?? "", date_to: p.date_to ?? "" })}>Изменить</Button>
               </li>
             ))}
           </ul>
@@ -66,6 +66,7 @@ function ProjectsPage() {
           {draft && (
             <form id="proj-form" className="grid gap-4" onSubmit={(ev) => { ev.preventDefault(); if (draft.name.trim() && !badDates) save.mutate(draft); }}>
               <div className="grid gap-2"><Label htmlFor="proj-name">Название</Label><Input id="proj-name" required value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></div>
+              <div className="grid gap-2"><Label htmlFor="proj-short">Аббревиатура</Label><Input id="proj-short" maxLength={20} value={draft.short_name} onChange={(e) => setDraft({ ...draft, short_name: e.target.value })} /></div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="grid gap-2"><Label htmlFor="proj-from">Начало</Label><Input id="proj-from" type="date" value={draft.date_from} onChange={(e) => setDraft({ ...draft, date_from: e.target.value })} /></div>
                 <div className="grid gap-2"><Label htmlFor="proj-to">Окончание</Label><Input id="proj-to" type="date" value={draft.date_to} onChange={(e) => setDraft({ ...draft, date_to: e.target.value })} /></div>

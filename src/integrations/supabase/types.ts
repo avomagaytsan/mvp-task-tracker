@@ -55,6 +55,7 @@ export type Database = {
           date_to: string | null
           id: string
           name: string
+          short_name: string
           updated_at: string
         }
         ComputedFields: never
@@ -64,6 +65,7 @@ export type Database = {
           date_to?: string | null
           id?: string
           name: string
+          short_name?: string
           updated_at?: string
         }
         Update: {
@@ -72,6 +74,7 @@ export type Database = {
           date_to?: string | null
           id?: string
           name?: string
+          short_name?: string
           updated_at?: string
         }
         Relationships: []
