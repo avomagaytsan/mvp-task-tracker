@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useMyRole } from "@/hooks/use-is-manager";
 import { STATUS_COLORS, statusTextColor, suggestAssignee } from "@/lib/assign";
 import { toast } from "sonner";
+import { StatusHistory } from "@/components/status-history";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 
@@ -122,7 +123,7 @@ function Index() {
     },
     onSuccess: (_r, v) => { if (v.patch.status) toast.success(`Статус изменён на «${v.patch.status}»`); },
     onError: (e) => toast.error(errMsg(e)),
-    onSettled: () => qc.invalidateQueries({ queryKey: ["letters"] }),
+    onSettled: () => { qc.invalidateQueries({ queryKey: ["letters"] }); qc.invalidateQueries({ queryKey: ["status-history"] }); },
   });
   const remove = useMutation({
     mutationFn: async (id: string) => {
@@ -276,6 +277,7 @@ function Index() {
                   ) : <div className="text-muted-foreground">Назначает исполнителя руководитель.</div>}
                 </section>
               )}
+              {draft.id && <StatusHistory letterId={draft.id} />}
               {save.isError && <p className="text-sm text-destructive">{errMsg(save.error)}</p>}
             </form>
           )}
