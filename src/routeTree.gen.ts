@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccessRouteImport } from './routes/access'
 import { Route as EmployeesRouteImport } from './routes/employees'
+import { Route as MetricsRouteImport } from './routes/metrics'
 import { Route as ProjectsRouteImport } from './routes/projects'
 import { Route as SettingsRouteImport } from './routes/settings'
 
@@ -30,6 +31,11 @@ const EmployeesRoute = EmployeesRouteImport.update({
   path: '/employees',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MetricsRoute = MetricsRouteImport.update({
+  id: '/metrics',
+  path: '/metrics',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProjectsRoute = ProjectsRouteImport.update({
   id: '/projects',
   path: '/projects',
@@ -45,6 +51,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/access': typeof AccessRoute
   '/employees': typeof EmployeesRoute
+  '/metrics': typeof MetricsRoute
   '/projects': typeof ProjectsRoute
   '/settings': typeof SettingsRoute
 }
@@ -52,6 +59,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/access': typeof AccessRoute
   '/employees': typeof EmployeesRoute
+  '/metrics': typeof MetricsRoute
   '/projects': typeof ProjectsRoute
   '/settings': typeof SettingsRoute
 }
@@ -60,21 +68,31 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/access': typeof AccessRoute
   '/employees': typeof EmployeesRoute
+  '/metrics': typeof MetricsRoute
   '/projects': typeof ProjectsRoute
   '/settings': typeof SettingsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/access' | '/employees' | '/projects' | '/settings'
+  fullPaths:
+    '/' | '/access' | '/employees' | '/metrics' | '/projects' | '/settings'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/access' | '/employees' | '/projects' | '/settings'
-  id: '__root__' | '/' | '/access' | '/employees' | '/projects' | '/settings'
+  to: '/' | '/access' | '/employees' | '/metrics' | '/projects' | '/settings'
+  id:
+    | '__root__'
+    | '/'
+    | '/access'
+    | '/employees'
+    | '/metrics'
+    | '/projects'
+    | '/settings'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccessRoute: typeof AccessRoute
   EmployeesRoute: typeof EmployeesRoute
+  MetricsRoute: typeof MetricsRoute
   ProjectsRoute: typeof ProjectsRoute
   SettingsRoute: typeof SettingsRoute
 }
@@ -102,6 +120,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EmployeesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/metrics': {
+      id: '/metrics'
+      path: '/metrics'
+      fullPath: '/metrics'
+      preLoaderRoute: typeof MetricsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/projects': {
       id: '/projects'
       path: '/projects'
@@ -123,6 +148,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccessRoute: AccessRoute,
   EmployeesRoute: EmployeesRoute,
+  MetricsRoute: MetricsRoute,
   ProjectsRoute: ProjectsRoute,
   SettingsRoute: SettingsRoute,
 }

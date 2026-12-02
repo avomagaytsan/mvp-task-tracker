@@ -179,11 +179,25 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "letters_assignee_id_fkey"
+            columns: ["assignee_id"]
+            isOneToOne: false
+            referencedRelation: "metrics_employee_load"
+            referencedColumns: ["employee_id"]
+          },
+          {
             foreignKeyName: "letters_initial_assignee_id_fkey"
             columns: ["initial_assignee_id"]
             isOneToOne: false
             referencedRelation: "employees"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "letters_initial_assignee_id_fkey"
+            columns: ["initial_assignee_id"]
+            isOneToOne: false
+            referencedRelation: "metrics_employee_load"
+            referencedColumns: ["employee_id"]
           },
           {
             foreignKeyName: "letters_project_id_fkey"
@@ -205,6 +219,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "employees"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "letters_suggested_assignee_id_fkey"
+            columns: ["suggested_assignee_id"]
+            isOneToOne: false
+            referencedRelation: "metrics_employee_load"
+            referencedColumns: ["employee_id"]
           },
         ]
       }
@@ -238,6 +259,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "employees"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "profiles_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "metrics_employee_load"
+            referencedColumns: ["employee_id"]
           },
         ]
       }
@@ -356,11 +384,89 @@ export type Database = {
             referencedRelation: "employees"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "vacations_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "metrics_employee_load"
+            referencedColumns: ["employee_id"]
+          },
         ]
       }
     }
     Views: {
-      [_ in never]: never
+      metrics_acceptance: {
+        Row: {
+          accepted: number | null
+          include_demo: boolean | null
+          total: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      metrics_assign_time: {
+        Row: {
+          events: number | null
+          include_demo: boolean | null
+          median_minutes: number | null
+          total_minutes: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      metrics_employee_load: {
+        Row: {
+          employee_id: string | null
+          include_demo: boolean | null
+          letters: number | null
+          load: number | null
+          name: string | null
+          position: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      metrics_flow: {
+        Row: {
+          in_work: number | null
+          include_demo: boolean | null
+          new_7d: number | null
+          total: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      metrics_load_spread: {
+        Row: {
+          employees: number | null
+          include_demo: boolean | null
+          max_load: number | null
+          min_load: number | null
+          spread: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      metrics_prep_duration: {
+        Row: {
+          avg_days: number | null
+          include_demo: boolean | null
+          letters: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      metrics_status_time: {
+        Row: {
+          avg_days: number | null
+          include_demo: boolean | null
+          position: number | null
+          segments: number | null
+          status: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
     }
     Functions: {
       [_ in never]: never

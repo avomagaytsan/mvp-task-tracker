@@ -7,6 +7,7 @@ const items = [
   { to: "/projects", label: "Проекты" },
   { to: "/employees", label: "Сотрудники" },
   { to: "/settings", label: "Настройки" },
+  { to: "/metrics", label: "Метрики", managerOnly: true },
   { to: "/access", label: "Доступ", managerOnly: true },
 ] as const;
 
