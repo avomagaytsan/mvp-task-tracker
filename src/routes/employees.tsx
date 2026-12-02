@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/employees")({
-  head: () => ({ meta: [{ title: "Сотрудники — Трекер рассылок" }, { name: "description", content: "Список сотрудников отдела" }] }),
+  head: () => ({ meta: [{ title: "Сотрудники · Трекер рассылок" }, { name: "description", content: "Список сотрудников отдела" }] }),
   component: EmployeesPage,
 });
 
@@ -76,7 +76,7 @@ function EmployeesPage() {
         <h1 className="text-2xl font-semibold text-foreground">Сотрудники</h1>
         <Button onClick={() => setDraft(empty)}>Добавить сотрудника</Button>
       </div>
-      <div className="mt-6 overflow-x-auto rounded-2xl border border-border bg-card shadow-soft">
+      <div className="mt-6 overflow-x-auto rounded-lg border border-border bg-card">
         {isLoading ? <p className="p-8 text-center text-muted-foreground">Загрузка…</p>
           : error ? <p className="p-8 text-center text-destructive">Не удалось загрузить список</p>
           : data.length === 0 ? <p className="p-12 text-center text-muted-foreground">Сотрудников пока нет</p>

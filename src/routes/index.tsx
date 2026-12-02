@@ -14,9 +14,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Задачи — Трекер рассылок" },
+      { title: "Задачи · Трекер рассылок" },
       { name: "description", content: "Таск-трекер отдела email-рассылок" },
-      { property: "og:title", content: "Задачи — Трекер рассылок" },
+      { property: "og:title", content: "Задачи · Трекер рассылок" },
       { property: "og:description", content: "Таск-трекер отдела email-рассылок" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -147,7 +147,7 @@ function Index() {
         </select>
         {(fProject || fEmp || fStatus) && <Button variant="ghost" onClick={() => { setFProject(""); setFEmp(""); setFStatus(""); }}>Сбросить</Button>}
       </div>
-            <div className="mt-3 rounded-2xl border border-border bg-card shadow-soft">
+            <div className="mt-3 rounded-lg border border-border bg-card">
         {letters.isLoading ? <p className="p-8 text-center text-muted-foreground">Загрузка…</p>
           : letters.error ? <p className="p-8 text-center text-destructive">Не удалось загрузить письма</p>
           : data.length === 0 ? <p className="p-12 text-center text-muted-foreground">Писем пока нет</p>
@@ -160,7 +160,7 @@ function Index() {
             <tbody>
               {shown.length === 0 ? <tr><td colSpan={7} className="p-8 text-center text-muted-foreground">Нет писем по выбранным фильтрам</td></tr> : shown.map((l) => (
                 <tr key={l.id} className="border-t border-border align-middle">
-                  <td className="px-3 py-2">{l.projects ? <span title={l.projects.name} className="rounded-full bg-muted px-2 px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">{l.projects.short_name || l.projects.name}</span> : "—"}</td>
+                  <td className="px-3 py-2">{l.projects ? <span title={l.projects.name} className="rounded-sm border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] font-medium uppercase tracking-wide text-foreground">{l.projects.short_name || l.projects.name}</span> : "—"}</td>
                   <td className="px-3 py-2 font-medium text-foreground">{l.subject}</td>
                   <td className="px-3 py-2">
                     <select aria-label={`Статус письма «${l.subject}»`} value={l.status} onChange={(e) => quick.mutate({ id: l.id, patch: { status: e.target.value } })} className="h-6 w-fit max-w-full cursor-pointer appearance-none rounded-full border-0 px-3 text-xs font-medium focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring" style={{ background: STATUS_COLORS[l.status] ?? "#e6e6e6", color: statusTextColor(STATUS_COLORS[l.status] ?? "#e6e6e6") }}>
@@ -173,7 +173,7 @@ function Index() {
                       {(staff.data?.employees ?? []).map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
                     </select>
                   ) : l.employees?.name ?? <span className="text-muted-foreground">Не назначен</span>}</td>
-                  <td className="whitespace-nowrap px-3 py-2">{l.launch_date ? fmt(l.launch_date) : <span className="text-muted-foreground">—</span>}</td>
+                  <td className="whitespace-nowrap px-3 py-2 tabular-nums">{l.launch_date ? fmt(l.launch_date) : <span className="text-muted-foreground">—</span>}</td>
                   <td className="px-3 py-2"><textarea aria-label={`Комментарий к письму «${l.subject}»`} key={l.comment} defaultValue={l.comment} rows={Math.max(1, l.comment.split("\n").length)} placeholder="Добавить…" onBlur={(e) => { const v = e.target.value.trim(); if (v !== l.comment) quick.mutate({ id: l.id, patch: { comment: v } }); }} className="w-56 resize-y rounded border border-transparent bg-transparent px-1.5 py-1 text-sm text-muted-foreground hover:border-input focus:border-input focus:bg-background focus:text-foreground focus:outline-hidden" /></td>
                   <td className="px-3 py-2 text-right"><Button variant="outline" size="sm" onClick={() => { save.reset(); remove.reset(); setErrs({}); setDraft({ id: l.id, orig_date: l.launch_date ?? "", status: l.status, assignee_id: l.assignee_id ?? "", project_id: l.project_id ?? "", subject: l.subject, launch_date: l.launch_date ?? "", comment: l.comment }); }}>Изменить</Button></td>
                 </tr>
@@ -192,7 +192,7 @@ function Index() {
                 <Label htmlFor="letter-project">Проект</Label>
                 <select id="letter-project" required value={draft.project_id} aria-invalid={!!errs.project} onChange={(e) => { setDraft({ ...draft, project_id: e.target.value }); setErrs({ ...errs, project: undefined }); }} className={`${errs.project ? bad : ""} h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs`}>
                   <option value="" disabled>Выберите проект</option>
-                  {(projects.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.short_name ? `${p.short_name} — ${p.name}` : p.name}</option>)}
+                  {(projects.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.short_name ? `${p.short_name} · ${p.name}` : p.name}</option>)}
                 </select>
                 {errText(errs.project)}
               </div>
@@ -208,14 +208,14 @@ function Index() {
               {pick && (
                 <section className="grid gap-3 rounded-md border border-border bg-muted/40 p-3 text-sm" aria-label="Предложенный исполнитель">
                   <div>
-                    <div className="font-medium text-foreground">Предлагаем: {pick.suggested ? pick.suggested.name : "некого — все в отпуске"}</div>
-                    <div className="text-muted-foreground">Наименьшая загрузка{draft.launch_date ? ` среди тех, кто не в отпуске ${fmt(draft.launch_date)}` : ""}; при равенстве — меньше писем с ненулевым весом, затем по алфавиту.</div>
+                    <div className="font-medium text-foreground">Предлагаем: {pick.suggested ? pick.suggested.name : "некого, все в отпуске"}</div>
+                    <div className="text-muted-foreground">Наименьшая загрузка{draft.launch_date ? ` среди тех, кто не в отпуске ${fmt(draft.launch_date)}` : ""}. При равенстве: меньше писем с ненулевым весом, затем по алфавиту.</div>
                   </div>
                   <ul className="grid gap-2">
                     {pick.candidates.map((c) => (
                       <li key={c.employee.id}>
-                        <div className={c.employee.id === pick.suggested?.id ? "font-semibold text-foreground" : "text-foreground"}>{c.employee.name} — загрузка {c.load}{c.items.length ? `, писем с весом: ${c.weighted}` : ""}</div>
-                        {c.items.length > 0 && <div className="text-xs text-muted-foreground">{c.items.map((it) => `«${it.subject}» — ${it.status} (${it.weight})`).join("; ")}</div>}
+                        <div className={c.employee.id === pick.suggested?.id ? "font-semibold text-foreground" : "text-foreground"}>{c.employee.name}: загрузка {c.load}{c.items.length ? `, писем с весом: ${c.weighted}` : ""}</div>
+                        {c.items.length > 0 && <div className="text-xs text-muted-foreground">{c.items.map((it) => `«${it.subject}»: ${it.status} (${it.weight})`).join("; ")}</div>}
                       </li>
                     ))}
                   </ul>

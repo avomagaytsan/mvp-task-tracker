@@ -37,8 +37,11 @@
   --radius-2xl: calc(var(--radius) + 8px);
   --radius-3xl: calc(var(--radius) + 12px);
   --radius-4xl: calc(var(--radius) + 16px);
-  --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Unbounded", "Manrope", sans-serif;
+  --font-sans: "Onest", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Unbounded", "Onest", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --color-stamp: var(--stamp);
+  --color-stamp-foreground: var(--stamp-foreground);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -75,26 +78,26 @@
 }
 
 :root {
-  --radius: 0.875rem;
-  --background: oklch(0.975 0.008 85);
-  --foreground: oklch(0.22 0.03 280);
+  --radius: 0.5rem;
+  --background: oklch(0.972 0.006 80);
+  --foreground: oklch(0.2 0.02 260);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.22 0.03 280);
+  --card-foreground: oklch(0.2 0.02 260);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.22 0.03 280);
-  --primary: oklch(0.52 0.22 285);
+  --popover-foreground: oklch(0.2 0.02 260);
+  --primary: oklch(0.2 0.02 260);
   --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.95 0.02 290);
-  --secondary-foreground: oklch(0.3 0.08 285);
+  --secondary: oklch(0.94 0.008 80);
+  --secondary-foreground: oklch(0.2 0.02 260);
   --muted: oklch(0.955 0.01 85);
-  --muted-foreground: oklch(0.52 0.03 280);
-  --accent: oklch(0.94 0.04 290);
-  --accent-foreground: oklch(0.3 0.12 285);
+  --muted-foreground: oklch(0.48 0.015 260);
+  --accent: oklch(0.935 0.01 80);
+  --accent-foreground: oklch(0.2 0.02 260);
   --destructive: oklch(0.6 0.22 25);
   --destructive-foreground: oklch(0.99 0 0);
-  --border: oklch(0.91 0.012 85);
-  --input: oklch(0.89 0.014 85);
-  --ring: oklch(0.62 0.18 285);
+  --border: oklch(0.895 0.01 80);
+  --input: oklch(0.86 0.012 80);
+  --ring: oklch(0.58 0.19 32);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
@@ -108,8 +111,9 @@
   --sidebar-accent-foreground: oklch(0.208 0.042 265.755);
   --sidebar-border: oklch(0.929 0.013 255.508);
   --sidebar-ring: oklch(0.704 0.04 256.788);
-  --gradient-primary: linear-gradient(135deg, oklch(0.52 0.22 285), oklch(0.62 0.2 330));
-  --shadow-soft: 0 1px 2px oklch(0.22 0.03 280 / 4%), 0 8px 24px -12px oklch(0.22 0.03 280 / 12%);
+  --stamp: oklch(0.58 0.19 32);
+  --stamp-foreground: oklch(0.99 0 0);
+  --shadow-soft: 0 1px 0 oklch(0.2 0.02 260 / 5%);
 }
 
 .dark {
@@ -155,8 +159,6 @@
 
   body {
     background-color: var(--color-background);
-    background-image: radial-gradient(60rem 30rem at 100% -10%, oklch(0.93 0.05 300 / 55%), transparent 60%), radial-gradient(50rem 30rem at -10% 0%, oklch(0.95 0.05 85 / 70%), transparent 60%);
-    background-attachment: fixed;
     min-height: 100vh;
     color: var(--color-foreground);
     font-family: var(--font-sans);
@@ -168,5 +170,9 @@
   }
 }
 
-@utility bg-gradient-primary { background-image: var(--gradient-primary); }
 @utility shadow-soft { box-shadow: var(--shadow-soft); }
+@utility stamp-edge {
+  /* perforated postage-stamp edge: the app's one identity motif (letters) */
+  mask: radial-gradient(circle at 50% 50%, transparent 1.5px, #000 1.6px) -3px -3px / 6px 6px round, linear-gradient(#000 0 0) content-box;
+  padding: 3px;
+}

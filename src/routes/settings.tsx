@@ -8,7 +8,7 @@ import { useIsManager } from "@/hooks/use-is-manager";
 import { STATUS_COLORS } from "@/lib/assign";
 
 export const Route = createFileRoute("/settings")({
-  head: () => ({ meta: [{ title: "Настройки — Трекер рассылок" }, { name: "description", content: "Веса статусов писем" }] }),
+  head: () => ({ meta: [{ title: "Настройки · Трекер рассылок" }, { name: "description", content: "Веса статусов писем" }] }),
   component: SettingsPage,
 });
 
@@ -41,7 +41,7 @@ function SettingsPage() {
     <main className="mx-auto max-w-2xl px-4 py-10">
       <h1 className="text-2xl font-semibold text-foreground">Настройки</h1>
       <p className="mt-1 text-sm text-muted-foreground">Вес статуса (0–5) показывает, насколько письмо в этом статусе загружает исполнителя.{!isManager && " Менять веса может только руководитель."}</p>
-      <div className="mt-6 rounded-2xl border border-border bg-card shadow-soft">
+      <div className="mt-6 rounded-lg border border-border bg-card">
         {isLoading ? <p className="p-8 text-center text-muted-foreground">Загрузка…</p> : (
           <ul>
             {data.map((r, i) => (
