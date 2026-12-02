@@ -80,7 +80,7 @@ function Index() {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["letters"] }); setDraft(null); },
   });
   const quick = useMutation({
-    mutationFn: async ({ id, patch }: { id: string; patch: { status?: string; comment?: string } }) => {
+    mutationFn: async ({ id, patch }: { id: string; patch: { status?: string; comment?: string; assignee_id?: string | null } }) => {
       const { error } = await supabase.from("letters").update(patch).eq("id", id);
       if (error) throw error;
     },
@@ -149,7 +149,12 @@ function Index() {
                       {statuses.map((s) => <option key={s} value={s} style={{ background: "#fff", color: "#1f1f1f" }}>{s}</option>)}
                     </select>
                   </td>
-                  <td className="px-3 py-2">{l.employees?.name ?? <span className="text-muted-foreground">Не назначен</span>}</td>
+                  <td className="px-3 py-2">{isManager ? (
+                    <select aria-label={`Исполнитель письма «${l.subject}»`} value={l.assignee_id ?? ""} onChange={(e) => quick.mutate({ id: l.id, patch: { assignee_id: e.target.value || null } })} className="h-8 w-40 min-w-0 cursor-pointer rounded-md border border-transparent bg-transparent px-1.5 text-sm hover:border-input focus:border-input focus:outline-hidden">
+                      <option value="">Не назначен</option>
+                      {(staff.data?.employees ?? []).map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+                    </select>
+                  ) : l.employees?.name ?? <span className="text-muted-foreground">Не назначен</span>}</td>
                   <td className="whitespace-nowrap px-3 py-2">{l.launch_date ? fmt(l.launch_date) : <span className="text-muted-foreground">—</span>}</td>
                   <td className="px-3 py-2"><textarea aria-label={`Комментарий к письму «${l.subject}»`} key={l.comment} defaultValue={l.comment} rows={Math.max(1, l.comment.split("\n").length)} placeholder="Добавить…" onBlur={(e) => { const v = e.target.value.trim(); if (v !== l.comment) quick.mutate({ id: l.id, patch: { comment: v } }); }} className="w-56 resize-y rounded border border-transparent bg-transparent px-1.5 py-1 text-sm text-muted-foreground hover:border-input focus:border-input focus:bg-background focus:text-foreground focus:outline-hidden" /></td>
                   <td className="px-3 py-2 text-right"><Button variant="outline" size="sm" onClick={() => { save.reset(); remove.reset(); setDraft({ id: l.id, status: l.status, assignee_id: l.assignee_id ?? "", project_id: l.project_id ?? "", subject: l.subject, launch_date: l.launch_date ?? "", comment: l.comment }); }}>Изменить</Button></td>
