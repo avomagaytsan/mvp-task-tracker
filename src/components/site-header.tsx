@@ -3,8 +3,8 @@ import { SignOutButton } from "./auth-gate";
 
 const items = [
   { to: "/", label: "Задачи", exact: true },
-  { to: "/employees", label: "Сотрудники" },
   { to: "/projects", label: "Проекты" },
+  { to: "/employees", label: "Сотрудники" },
   { to: "/settings", label: "Настройки" },
 ] as const;
 
