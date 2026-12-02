@@ -29,4 +29,4 @@ use the editor.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
 
-- Data pages (employees, projects) read/write Supabase directly from the browser via React Query; tables are open to anon until sign-in is added — why: no auth yet, simplest working skeleton.
+- Data pages (employees, projects) read/write Supabase directly from the browser via React Query; only signed-in users may read/write (RLS), enforced by AuthGate in __root — why: internal team data must not be public.

@@ -1,0 +1,61 @@
+import { useEffect, useState, type ReactNode } from "react";
+import type { Session } from "@supabase/supabase-js";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
+export function AuthGate({ children }: { children: ReactNode }) {
+  const [session, setSession] = useState<Session | null | undefined>(undefined);
+  const [mode, setMode] = useState<"in" | "up">("in");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  if (session === undefined) return <p className="p-10 text-center text-muted-foreground">Загрузка…</p>;
+  if (session) return <>{children}</>;
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true); setMsg(null);
+    const { error } = mode === "in"
+      ? await supabase.auth.signInWithPassword({ email, password })
+      : await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin } });
+    setBusy(false);
+    if (error) setMsg(mode === "in" ? "Неверная почта или пароль" : "Не удалось зарегистрироваться");
+    else if (mode === "up") setMsg("Проверьте почту, чтобы подтвердить регистрацию");
+  };
+
+  return (
+    <main className="mx-auto max-w-sm px-4 py-16">
+      <h1 className="text-2xl font-semibold text-foreground">{mode === "in" ? "Вход" : "Регистрация"}</h1>
+      <form onSubmit={submit} className="mt-6 grid gap-4">
+        <div className="grid gap-2"><Label htmlFor="auth-email">Почта</Label><Input id="auth-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></div>
+        <div className="grid gap-2"><Label htmlFor="auth-pass">Пароль</Label><Input id="auth-pass" type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} /></div>
+        {msg && <p className="text-sm text-muted-foreground">{msg}</p>}
+        <Button type="submit" disabled={busy}>{mode === "in" ? "Войти" : "Зарегистрироваться"}</Button>
+        <button type="button" className="text-sm text-primary" onClick={() => { setMode(mode === "in" ? "up" : "in"); setMsg(null); }}>
+          {mode === "in" ? "Нет аккаунта? Зарегистрироваться" : "Уже есть аккаунт? Войти"}
+        </button>
+      </form>
+    </main>
+  );
+}
+
+export function SignOutButton() {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => setOn(!!s));
+    supabase.auth.getSession().then(({ data }) => setOn(!!data.session));
+    return () => data.subscription.unsubscribe();
+  }, []);
+  if (!on) return null;
+  return <button className="text-muted-foreground hover:text-foreground" onClick={() => supabase.auth.signOut()}>Выйти</button>;
+}

@@ -1,0 +1,14 @@
+DROP POLICY "Anyone can view employees" ON public.employees;
+DROP POLICY "Anyone can add employees" ON public.employees;
+DROP POLICY "Anyone can edit employees" ON public.employees;
+DROP POLICY "Anyone can view projects" ON public.projects;
+DROP POLICY "Anyone can add projects" ON public.projects;
+DROP POLICY "Anyone can edit projects" ON public.projects;
+REVOKE ALL ON public.employees FROM anon;
+REVOKE ALL ON public.projects FROM anon;
+CREATE POLICY "Signed-in users can view employees" ON public.employees FOR SELECT TO authenticated USING ((select auth.uid()) IS NOT NULL);
+CREATE POLICY "Signed-in users can add employees" ON public.employees FOR INSERT TO authenticated WITH CHECK ((select auth.uid()) IS NOT NULL);
+CREATE POLICY "Signed-in users can edit employees" ON public.employees FOR UPDATE TO authenticated USING ((select auth.uid()) IS NOT NULL) WITH CHECK ((select auth.uid()) IS NOT NULL);
+CREATE POLICY "Signed-in users can view projects" ON public.projects FOR SELECT TO authenticated USING ((select auth.uid()) IS NOT NULL);
+CREATE POLICY "Signed-in users can add projects" ON public.projects FOR INSERT TO authenticated WITH CHECK ((select auth.uid()) IS NOT NULL);
+CREATE POLICY "Signed-in users can edit projects" ON public.projects FOR UPDATE TO authenticated USING ((select auth.uid()) IS NOT NULL) WITH CHECK ((select auth.uid()) IS NOT NULL);

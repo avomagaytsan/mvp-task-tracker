@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { SignOutButton } from "./auth-gate";
 
 export function SiteHeader() {
   return (
@@ -33,6 +34,7 @@ export function SiteHeader() {
           >
             Проекты
           </Link>
+          <SignOutButton />
         </nav>
       </div>
     </header>
