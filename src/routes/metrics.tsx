@@ -83,15 +83,15 @@ function MetricsPage() {
               </div>))}</div>}
           </Card>
           <Card title="Длительность подготовки"
-            value={pd && pd.letters > 0 ? <>{fmt(pd.avg_days)} дн. <span className="text-base font-normal text-muted-foreground">в среднем, по {pd.letters} письмам</span></> : NO_DATA}
-            what="Сколько дней письмо идёт от первой смены статуса до запуска."
-            how="Среднее время от первой реальной записи истории до перехода в «Запущено»; стартовые записи не учитываются."
+            value={pd && pd.letters > 0 ? <>{fmt(pd.avg_hours)} ч <span className="text-base font-normal text-muted-foreground">в среднем, по {pd.letters} письмам</span></> : NO_DATA}
+            what="Сколько часов письмо идёт от первой смены статуса до запуска."
+            how="Среднее время от первой реальной записи истории до перехода в «Запущено», в часах; стартовые записи не учитываются."
             src="История статусов (metrics_prep_duration, metrics_status_time).">
             <div>
               <div className="mb-1 text-xs font-semibold text-muted-foreground">Среднее время в каждом статусе</div>
               {st.length === 0 ? <p className="text-sm text-muted-foreground">{NO_DATA}</p> : (
                 <table className="w-full text-sm"><tbody>{st.map((s) => (
-                  <tr key={s.status} className="border-t border-border"><td className="py-1">{s.status}</td><td className="py-1 text-right tabular-nums">{fmt(s.avg_days)} дн.</td></tr>))}</tbody></table>)}
+                  <tr key={s.status} className="border-t border-border"><td className="py-1">{s.status}</td><td className="py-1 text-right tabular-nums">{fmt(s.avg_hours)} ч</td></tr>))}</tbody></table>)}
             </div>
           </Card>
           <Card title="Поток писем"

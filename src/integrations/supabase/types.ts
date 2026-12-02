@@ -449,7 +449,7 @@ export type Database = {
       }
       metrics_prep_duration: {
         Row: {
-          avg_days: number | null
+          avg_hours: number | null
           include_demo: boolean | null
           letters: number | null
         }
@@ -458,7 +458,7 @@ export type Database = {
       }
       metrics_status_time: {
         Row: {
-          avg_days: number | null
+          avg_hours: number | null
           include_demo: boolean | null
           position: number | null
           segments: number | null
