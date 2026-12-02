@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { logEvent } from "@/lib/events";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,7 +29,7 @@ export const Route = createFileRoute("/")({
 });
 
 type Letter = { id: string; subject: string; status: string; assignee_id: string | null; employees: { name: string } | null; launch_date: string | null; comment: string; vlast_rf: boolean | null; is_demo: boolean; project_id: string | null; projects: { name: string; short_name: string } | null };
-type Draft = { touched?: boolean; suggested_id?: string | null; id?: string; orig_date?: string; status: string; assignee_id: string; project_id: string; subject: string; launch_date: string; comment: string; vlast: string; is_demo: boolean };
+type Draft = { opened_at?: number; touched?: boolean; suggested_id?: string | null; id?: string; orig_date?: string; status: string; assignee_id: string; project_id: string; subject: string; launch_date: string; comment: string; vlast: string; is_demo: boolean };
 const MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
 const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 type Errs = Partial<Record<"project" | "subject" | "date", string | undefined>>;
@@ -109,19 +110,22 @@ function Index() {
       const { data: res, error } = d.id ? await supabase.from("letters").update(row).eq("id", d.id).select("id") : await supabase.from("letters").insert(row).select("id");
       if (error) throw error;
       if (!res?.length) throw new RightsError();
+      return res[0]!.id as string;
     },
-    onSuccess: (_r, d) => {
+    onSuccess: (newId, d) => {
       qc.invalidateQueries({ queryKey: ["letters"] }); setDraft(null);
-      if (!d.id) { const name = isManager && d.assignee_id ? staff.data?.employees.find((e) => e.id === d.assignee_id)?.name : null; toast.success(`Письмо создано, назначено: ${name ?? "пока никому"}`); }
+      if (!d.id) { const name = isManager && d.assignee_id ? staff.data?.employees.find((e) => e.id === d.assignee_id)?.name : null; toast.success(`Письмо создано, назначено: ${name ?? "пока никому"}`);
+        const chosen_id = d.assignee_id || null, suggested_id = d.suggested_id ?? null;
+        logEvent("letter_created", { letter_id: newId, is_demo: d.is_demo, payload: { suggested_id, chosen_id, accepted: !!chosen_id && chosen_id === suggested_id, seconds_to_assign: d.opened_at ? Math.round((Date.now() - d.opened_at) / 1000) : null } }); }
     },
   });
   const quick = useMutation({
-    mutationFn: async ({ id, patch }: { id: string; patch: { status?: string; comment?: string; vlast_rf?: boolean | null; assignee_id?: string | null } }) => {
+    mutationFn: async ({ id, patch }: { id: string; patch: { status?: string; comment?: string; vlast_rf?: boolean | null; assignee_id?: string | null }; from_id?: string | null; is_demo?: boolean }) => {
       const { data: res, error } = await supabase.from("letters").update(patch).eq("id", id).select("id");
       if (error) throw error;
       if (!res?.length) throw new RightsError();
     },
-    onSuccess: (_r, v) => { if (v.patch.status) toast.success(`Статус изменён на «${v.patch.status}»`); },
+    onSuccess: (_r, v) => { if ("assignee_id" in v.patch) logEvent("assignee_changed", { letter_id: v.id, is_demo: v.is_demo ?? false, payload: { from_id: v.from_id ?? null, to_id: v.patch.assignee_id ?? null } }); if (v.patch.status) toast.success(`Статус изменён на «${v.patch.status}»`); },
     onError: (e) => toast.error(errMsg(e)),
     onSettled: () => { qc.invalidateQueries({ queryKey: ["letters"] }); qc.invalidateQueries({ queryKey: ["status-history"] }); },
   });
@@ -161,7 +165,7 @@ function Index() {
     <main className="mx-auto max-w-6xl px-4 py-10">
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold text-foreground">Задачи</h1>
-        {isManager && <Button disabled={roleLoading} onClick={() => { save.reset(); setErrs({}); setDraft({ status: "Проект", assignee_id: "", project_id: "", subject: "", launch_date: "", comment: "", vlast: "", is_demo: false }); }}>Новое письмо</Button>}
+        {isManager && <Button disabled={roleLoading} onClick={() => { save.reset(); setErrs({}); logEvent("letter_form_opened"); setDraft({ opened_at: Date.now(), status: "Проект", assignee_id: "", project_id: "", subject: "", launch_date: "", comment: "", vlast: "", is_demo: false }); }}>Новое письмо</Button>}
       </div>
       <div className="mt-6 flex flex-wrap items-center gap-2">
         <select aria-label="Фильтр по проекту" value={fProject} onChange={(e) => setFProject(e.target.value)} className={sel}>
@@ -209,7 +213,7 @@ function Index() {
                     </select>)}
                   </td>
                   <td className="px-3 py-2">{isManager ? (
-                    <select aria-label={`Исполнитель письма «${l.subject}»`} value={l.assignee_id ?? ""} onChange={(e) => quick.mutate({ id: l.id, patch: { assignee_id: e.target.value || null } })} className="h-8 w-40 min-w-0 cursor-pointer rounded-md border border-transparent bg-transparent px-1.5 text-sm hover:border-input focus:border-input focus:outline-hidden">
+                    <select aria-label={`Исполнитель письма «${l.subject}»`} value={l.assignee_id ?? ""} onChange={(e) => quick.mutate({ id: l.id, from_id: l.assignee_id, is_demo: l.is_demo, patch: { assignee_id: e.target.value || null } })} className="h-8 w-40 min-w-0 cursor-pointer rounded-md border border-transparent bg-transparent px-1.5 text-sm hover:border-input focus:border-input focus:outline-hidden">
                       <option value="">Не назначен</option>
                       {(staff.data?.employees ?? []).map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
                     </select>

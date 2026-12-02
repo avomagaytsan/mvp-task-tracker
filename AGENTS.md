@@ -35,3 +35,4 @@ use the editor.
 - Design rules live in .lovable/design.md (antislop filter, single accent token --stamp) — why: user chose the anti-slop skill.
 - Letters rights: only managers insert/delete/edit any field; an employee may update only status and comment of letters assigned to them (RLS + letters_assignee_guard, errcode 42501); UI mirrors this and treats 0 affected rows as a rights error — why: role rules must hold in the database, not just the UI.
 - Letter status history (public.letter_status_history) is written only by the SECURITY DEFINER trigger log_letter_status_change on letters; no write policies — why: history must not be forgeable from the browser.
+- Product events go to public.events via logEvent() in src/lib/events.ts (fire-and-forget, errors swallowed); letters.initial_assignee_id is set and frozen by trigger letters_initial_assignee_guard — why: analytics must never block saving, and initial choice must not be editable.

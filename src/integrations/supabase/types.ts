@@ -45,6 +45,45 @@ export type Database = {
         }
         Relationships: []
       }
+      events: {
+        Row: {
+          created_at: string
+          event_type: string
+          id: string
+          is_demo: boolean
+          letter_id: string | null
+          payload: NonNullable<Json>
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          event_type: string
+          id?: string
+          is_demo?: boolean
+          letter_id?: string | null
+          payload?: NonNullable<Json>
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          event_type?: string
+          id?: string
+          is_demo?: boolean
+          letter_id?: string | null
+          payload?: NonNullable<Json>
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "events_letter_id_fkey"
+            columns: ["letter_id"]
+            isOneToOne: false
+            referencedRelation: "letters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       letter_status_history: {
         Row: {
           changed_at: string
@@ -90,6 +129,7 @@ export type Database = {
           comment: string
           created_at: string
           id: string
+          initial_assignee_id: string | null
           is_demo: boolean
           launch_date: string | null
           project_id: string | null
@@ -105,6 +145,7 @@ export type Database = {
           comment?: string
           created_at?: string
           id?: string
+          initial_assignee_id?: string | null
           is_demo?: boolean
           launch_date?: string | null
           project_id?: string | null
@@ -119,6 +160,7 @@ export type Database = {
           comment?: string
           created_at?: string
           id?: string
+          initial_assignee_id?: string | null
           is_demo?: boolean
           launch_date?: string | null
           project_id?: string | null
@@ -132,6 +174,13 @@ export type Database = {
           {
             foreignKeyName: "letters_assignee_id_fkey"
             columns: ["assignee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "letters_initial_assignee_id_fkey"
+            columns: ["initial_assignee_id"]
             isOneToOne: false
             referencedRelation: "employees"
             referencedColumns: ["id"]
