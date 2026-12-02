@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useIsTester } from "@/hooks/use-is-manager";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,6 +22,7 @@ const fmt = (d: string | null) => (d ? new Date(d + "T00:00:00").toLocaleDateStr
 
 function EmployeesPage() {
   const qc = useQueryClient();
+  const isTester = useIsTester();
   const [draft, setDraft] = useState<Draft | null>(null);
   const { data = [], isLoading, error } = useQuery({
     queryKey: ["employees"],
@@ -32,7 +34,7 @@ function EmployeesPage() {
   });
   const save = useMutation({
     mutationFn: async (d: Draft) => {
-      const row = { name: d.name.trim(), role: d.role.trim(), is_demo: d.is_demo };
+      const row = { name: d.name.trim(), role: d.role.trim(), is_demo: isTester || d.is_demo };
       let id = d.id;
       if (id) {
         const { error } = await supabase.from("employees").update(row).eq("id", id);
@@ -74,7 +76,7 @@ function EmployeesPage() {
     <main className="mx-auto max-w-6xl px-4 py-10">
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold text-foreground">Сотрудники</h1>
-        <Button onClick={() => setDraft(empty)}>Добавить сотрудника</Button>
+        <Button onClick={() => setDraft({ ...empty, is_demo: isTester })}>Добавить сотрудника</Button>
       </div>
       <div className="mt-6 overflow-x-auto rounded-lg border border-border bg-card">
         {isLoading ? <p className="p-8 text-center text-muted-foreground">Загрузка…</p>
@@ -111,7 +113,7 @@ function EmployeesPage() {
             <form id="emp-form" className="grid gap-4" onSubmit={(ev) => { ev.preventDefault(); if (draft.name.trim() && !badDates && !incomplete) save.mutate(draft); }}>
               <div className="grid gap-2"><Label htmlFor="emp-name">Имя</Label><Input id="emp-name" required value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></div>
               <div className="grid gap-2"><Label htmlFor="emp-role">Роль</Label><Input id="emp-role" value={draft.role} onChange={(e) => setDraft({ ...draft, role: e.target.value })} /></div>
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.is_demo} onChange={(e) => setDraft({ ...draft, is_demo: e.target.checked })} className="size-4 accent-primary" />Учебная запись</label>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.is_demo} disabled={isTester} onChange={(e) => setDraft({ ...draft, is_demo: e.target.checked })} className="size-4 accent-primary" />Учебная запись</label>
               <div className="grid gap-2">
                 <span className="text-sm font-medium">Отпуска</span>
                 {draft.vacations.length === 0 && <p className="text-sm text-muted-foreground">Отпусков пока нет</p>}

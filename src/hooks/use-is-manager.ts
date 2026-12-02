@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
-export type AppRole = "manager" | "employee" | "none";
+export type AppRole = "manager" | "employee" | "tester" | "none";
 
 export function useMyRole(userId?: string | null) {
   return useQuery({
@@ -14,6 +14,10 @@ export function useMyRole(userId?: string | null) {
       return (data?.role as AppRole | undefined) ?? "none";
     },
   });
+}
+
+export function useIsTester() {
+  return useMyRole().data === "tester";
 }
 
 export function useIsManager() {

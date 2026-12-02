@@ -69,7 +69,9 @@ function Index() {
   });
   const roleQ = useMyRole();
   const roleLoading = roleQ.isLoading;
-  const isManager = roleQ.data === "manager";
+  const isTester = roleQ.data === "tester";
+  // Testers see only demo letters (RLS) and manage them like a manager.
+  const isManager = roleQ.data === "manager" || isTester;
   const myEmp = useQuery({
     queryKey: ["my-employee-id"],
     queryFn: async () => {
@@ -105,7 +107,7 @@ function Index() {
   const save = useMutation({
     mutationFn: async (d: Draft) => {
       const row: { status: string; assignee_id?: string | null; suggested_assignee_id?: string | null; project_id: string; subject: string; launch_date: string | null; comment: string; vlast_rf: boolean | null; is_demo?: boolean } = { status: d.status, project_id: d.project_id, subject: d.subject.trim(), launch_date: d.launch_date || null, comment: d.comment.trim(), vlast_rf: d.vlast === "" ? null : d.vlast === "yes" };
-      if (isManager) { row.assignee_id = d.assignee_id || null; row.is_demo = d.is_demo; }
+      if (isManager) { row.assignee_id = d.assignee_id || null; row.is_demo = isTester || d.is_demo; }
       if (!d.id) row.suggested_assignee_id = d.suggested_id ?? null;
       const { data: res, error } = d.id ? await supabase.from("letters").update(row).eq("id", d.id).select("id") : await supabase.from("letters").insert(row).select("id");
       if (error) throw error;
@@ -165,7 +167,7 @@ function Index() {
     <main className="mx-auto max-w-6xl px-4 py-10">
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold text-foreground">Задачи</h1>
-        {isManager && <Button disabled={roleLoading} onClick={() => { save.reset(); setErrs({}); logEvent("letter_form_opened"); setDraft({ opened_at: Date.now(), status: "Проект", assignee_id: "", project_id: "", subject: "", launch_date: "", comment: "", vlast: "", is_demo: false }); }}>Новое письмо</Button>}
+        {isManager && <Button disabled={roleLoading} onClick={() => { save.reset(); setErrs({}); logEvent("letter_form_opened"); setDraft({ opened_at: Date.now(), status: "Проект", assignee_id: "", project_id: "", subject: "", launch_date: "", comment: "", vlast: "", is_demo: isTester }); }}>Новое письмо</Button>}
       </div>
       <div className="mt-6 flex flex-wrap items-center gap-2">
         <select aria-label="Фильтр по проекту" value={fProject} onChange={(e) => setFProject(e.target.value)} className={sel}>
@@ -252,7 +254,7 @@ function Index() {
               </div>
               <div className="grid gap-2"><Label htmlFor="letter-vlast">Власть РФ</Label><select id="letter-vlast" value={draft.vlast} onChange={(e) => setDraft({ ...draft, vlast: e.target.value })} className="h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs"><option value="">Не указано</option><option value="yes">Да</option><option value="no">Нет</option></select></div>
               <div className="grid gap-2"><Label htmlFor="letter-comment">Комментарий</Label><Textarea id="letter-comment" rows={3} value={draft.comment} onChange={(e) => setDraft({ ...draft, comment: e.target.value })} /></div>
-              {isManager && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.is_demo} onChange={(e) => setDraft({ ...draft, is_demo: e.target.checked })} className="size-4 accent-primary" />Учебная запись</label>}
+              {isManager && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.is_demo} disabled={isTester} onChange={(e) => setDraft({ ...draft, is_demo: e.target.checked })} className="size-4 accent-primary" />Учебная запись</label>}
               {assignFail && <p className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">Не удалось загрузить данные для подбора исполнителя</p>}
               {ready && !assignFail && assignLoading && <p className="rounded-md border border-border bg-muted/40 p-3 text-sm text-muted-foreground" aria-label="Предложенный исполнитель">Подбираем исполнителя…</p>}
               {pick && (

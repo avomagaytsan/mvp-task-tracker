@@ -9,7 +9,7 @@ export const Route = createFileRoute("/access")({
   component: AccessPage,
 });
 
-const ROLE_LABELS: Record<AppRole, string> = { manager: "Руководитель", employee: "Сотрудник", none: "Без доступа" };
+const ROLE_LABELS: Record<AppRole, string> = { manager: "Руководитель", employee: "Сотрудник", tester: "Тестировщик", none: "Без доступа" };
 const selectCls = "h-9 w-full min-w-0 rounded-lg border border-input bg-background px-2 text-sm";
 
 function AccessPage() {

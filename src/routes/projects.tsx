@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useIsTester } from "@/hooks/use-is-manager";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -45,6 +46,7 @@ const period = (p: Project) => {
 
 function ProjectsPage() {
   const qc = useQueryClient();
+  const isTester = useIsTester();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [deleting, setDeleting] = useState<Project | null>(null);
   const [onlyDemo, setOnlyDemo] = useState(false);
@@ -58,7 +60,7 @@ function ProjectsPage() {
   });
   const save = useMutation({
     mutationFn: async (d: Draft) => {
-      const row = { name: d.name.trim(), short_name: d.short_name.trim(), city: d.city.trim(), date_from: d.date_from || null, date_to: d.date_to || null, is_demo: d.is_demo };
+      const row = { name: d.name.trim(), short_name: d.short_name.trim(), city: d.city.trim(), date_from: d.date_from || null, date_to: d.date_to || null, is_demo: isTester || d.is_demo };
       const { error } = d.id ? await supabase.from("projects").update(row).eq("id", d.id) : await supabase.from("projects").insert(row);
       if (error) throw error;
     },
@@ -88,7 +90,7 @@ function ProjectsPage() {
     <main className="mx-auto max-w-6xl px-4 py-10">
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold text-foreground">Проекты</h1>
-        <Button onClick={() => setDraft({ name: "", short_name: "", city: "", date_from: "", date_to: "", is_demo: false })}>Добавить проект</Button>
+        <Button onClick={() => setDraft({ name: "", short_name: "", city: "", date_from: "", date_to: "", is_demo: isTester })}>Добавить проект</Button>
       </div>
       <div className="mt-6">
         <Button variant="outline" aria-pressed={onlyDemo} onClick={() => setOnlyDemo((v) => !v)} className={`h-9 px-3 shadow-xs ${onlyDemo ? "bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground" : ""}`}>
@@ -122,7 +124,7 @@ function ProjectsPage() {
               <div className="grid gap-2"><Label htmlFor="proj-name">Название</Label><Input id="proj-name" required value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></div>
               <div className="grid gap-2"><Label htmlFor="proj-short">Аббревиатура</Label><Input id="proj-short" maxLength={20} value={draft.short_name} onChange={(e) => setDraft({ ...draft, short_name: e.target.value })} /></div>
               <div className="grid gap-2"><Label htmlFor="proj-city">Город</Label><Input id="proj-city" value={draft.city} onChange={(e) => setDraft({ ...draft, city: e.target.value })} /></div>
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.is_demo} onChange={(e) => setDraft({ ...draft, is_demo: e.target.checked })} className="size-4 accent-primary" />Учебная запись</label>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.is_demo} disabled={isTester} onChange={(e) => setDraft({ ...draft, is_demo: e.target.checked })} className="size-4 accent-primary" />Учебная запись</label>
               <div className="grid grid-cols-2 gap-4">
                 <div className="grid gap-2"><Label htmlFor="proj-from">Начало</Label><Input id="proj-from" type="date" value={draft.date_from} onChange={(e) => setDraft({ ...draft, date_from: e.target.value })} /></div>
                 <div className="grid gap-2"><Label htmlFor="proj-to">Окончание</Label><Input id="proj-to" type="date" value={draft.date_to} onChange={(e) => setDraft({ ...draft, date_to: e.target.value })} /></div>

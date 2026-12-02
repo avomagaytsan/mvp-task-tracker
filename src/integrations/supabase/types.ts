@@ -472,7 +472,7 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
-      app_role: "manager" | "employee" | "none"
+      app_role: "manager" | "employee" | "none" | "tester"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -600,7 +600,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["manager", "employee", "none"],
+      app_role: ["manager", "employee", "none", "tester"],
     },
   },
 } as const

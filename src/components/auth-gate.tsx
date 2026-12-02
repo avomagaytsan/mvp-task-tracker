@@ -64,7 +64,7 @@ export function SignOutButton() {
 function RoleGate({ userId, children }: { userId: string; children: ReactNode }) {
   const role = useMyRole(userId);
   if (role.isLoading) return <p className="p-10 text-center text-muted-foreground">Загрузка…</p>;
-  if (role.data === "manager" || role.data === "employee") return <>{children}</>;
+  if (role.data === "manager" || role.data === "employee" || role.data === "tester") return <>{children}</>;
   return (
     <main className="mx-auto max-w-md px-4 py-16 text-center">
       <h1 className="font-display text-xl font-semibold text-foreground">Доступ закрыт</h1>
