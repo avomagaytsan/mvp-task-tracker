@@ -51,6 +51,7 @@ export type Database = {
           changed_by: string | null
           from_status: string | null
           id: string
+          is_initial: boolean
           letter_id: string
           to_status: string
         }
@@ -60,6 +61,7 @@ export type Database = {
           changed_by?: string | null
           from_status?: string | null
           id?: string
+          is_initial?: boolean
           letter_id: string
           to_status: string
         }
@@ -68,17 +70,11 @@ export type Database = {
           changed_by?: string | null
           from_status?: string | null
           id?: string
+          is_initial?: boolean
           letter_id?: string
           to_status?: string
         }
         Relationships: [
-          {
-            foreignKeyName: "letter_status_history_changed_by_fkey"
-            columns: ["changed_by"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
           {
             foreignKeyName: "letter_status_history_letter_id_fkey"
             columns: ["letter_id"]

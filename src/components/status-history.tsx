@@ -16,11 +16,17 @@ export function StatusHistory({ letterId }: { letterId: string }) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("letter_status_history")
-        .select("id, from_status, to_status, changed_at, profile:profiles(email, employee:employees(name))")
+        .select("id, from_status, to_status, changed_at, changed_by, is_initial")
         .eq("letter_id", letterId)
         .order("changed_at", { ascending: false });
       if (error) throw error;
-      return data;
+      const ids = [...new Set(data.map((h) => h.changed_by).filter((x): x is string => !!x))];
+      const names = new Map<string, string>();
+      if (ids.length) {
+        const { data: profs } = await supabase.from("profiles").select("id, email, employee:employees(name)").in("id", ids);
+        for (const p of profs ?? []) names.set(p.id, p.employee?.name || p.email || "—");
+      }
+      return data.map((h) => ({ ...h, who: h.changed_by ? names.get(h.changed_by) ?? "—" : "—" }));
     },
   });
   return (
@@ -31,8 +37,8 @@ export function StatusHistory({ letterId }: { letterId: string }) {
           : q.isError ? <p className="text-destructive">Не удалось загрузить историю</p>
           : !q.data?.length ? <p className="text-muted-foreground">Изменений пока нет</p>
           : <ul className="grid gap-1">{q.data.map((h) => {
-              const who = h.profile?.employee?.name || h.profile?.email;
-              return <li key={h.id}>{fmtTime(h.changed_at)} — {h.from_status ? `${h.from_status} → ${h.to_status}` : `создано: ${h.to_status}`}{who ? ` (${who})` : ""}</li>;
+              const what = h.is_initial ? `${h.to_status}, начальное состояние` : h.from_status ? `${h.from_status} → ${h.to_status}` : `создано: ${h.to_status}`;
+              return <li key={h.id}>{fmtTime(h.changed_at)} — {what}{h.is_initial ? "" : ` (${h.who})`}</li>;
             })}</ul>}
       </CollapsibleContent>
     </Collapsible>
