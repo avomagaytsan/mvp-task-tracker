@@ -15,7 +15,7 @@ export const Route = createFileRoute("/projects")({
 type Project = { id: string; name: string; short_name: string; city: string; date_from: string | null; date_to: string | null };
 type Draft = { id?: string; name: string; short_name: string; city: string; date_from: string; date_to: string };
 const MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
-const parts = (d: string) => { const [y, m, day] = d.split("-").map(Number); return { y, m, day }; };
+const parts = (d: string) => { const [y = 0, m = 1, day = 1] = d.split("-").map(Number); return { y, m, day }; };
 const yr = (y: number) => (y === new Date().getFullYear() ? "" : ` ${y}`);
 const one = (d: string) => { const x = parts(d); return `${x.day} ${MONTHS[x.m - 1]}${yr(x.y)}`; };
 const period = (p: Project) => {
