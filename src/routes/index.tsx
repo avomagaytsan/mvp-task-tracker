@@ -23,7 +23,7 @@ export const Route = createFileRoute("/")({
 });
 
 type Letter = { id: string; subject: string; launch_date: string | null; comment: string; project_id: string | null; projects: { name: string; short_name: string } | null };
-type Draft = { project_id: string; subject: string; launch_date: string; comment: string };
+type Draft = { id?: string; project_id: string; subject: string; launch_date: string; comment: string };
 const MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
 const fmt = (d: string) => { const [y = 0, m = 1, day = 1] = d.split("-").map(Number); return `${day} ${MONTHS[m - 1]}${y === new Date().getFullYear() ? "" : ` ${y}`}`; };
 
@@ -48,7 +48,15 @@ function Index() {
   });
   const save = useMutation({
     mutationFn: async (d: Draft) => {
-      const { error } = await supabase.from("letters").insert({ project_id: d.project_id, subject: d.subject.trim(), launch_date: d.launch_date || null, comment: d.comment.trim() });
+      const row = { project_id: d.project_id, subject: d.subject.trim(), launch_date: d.launch_date || null, comment: d.comment.trim() };
+      const { error } = d.id ? await supabase.from("letters").update(row).eq("id", d.id) : await supabase.from("letters").insert(row);
+      if (error) throw error;
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["letters"] }); setDraft(null); },
+  });
+  const remove = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("letters").delete().eq("id", id);
       if (error) throw error;
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["letters"] }); setDraft(null); },
@@ -68,10 +76,13 @@ function Index() {
           : (
           <ul>
             {data.map((l, i) => (
-              <li key={l.id} className={`p-3 ${i ? "border-t border-border" : ""}`}>
+              <li key={l.id} className={`grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4 p-3 ${i ? "border-t border-border" : ""}`}>
+                <div className="min-w-0">
                 <div className="font-medium text-foreground">{l.projects && <span className="mr-2 rounded bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">{l.projects.short_name || l.projects.name}</span>}{l.subject}</div>
                 <div className="text-sm text-muted-foreground">{l.launch_date ? `Запуск ${fmt(l.launch_date)}` : "Срок не указан"}</div>
                 {l.comment && <p className="mt-1 whitespace-pre-line text-sm text-muted-foreground">{l.comment}</p>}
+                </div>
+                <Button variant="outline" size="sm" onClick={() => { save.reset(); remove.reset(); setDraft({ id: l.id, project_id: l.project_id ?? "", subject: l.subject, launch_date: l.launch_date ?? "", comment: l.comment }); }}>Изменить</Button>
               </li>
             ))}
           </ul>
@@ -79,7 +90,7 @@ function Index() {
       </div>
       <Dialog open={!!draft} onOpenChange={(o) => !o && setDraft(null)}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Новое письмо</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{draft?.id ? "Изменить письмо" : "Новое письмо"}</DialogTitle></DialogHeader>
           {draft && (
             <form id="letter-form" className="grid min-w-0 gap-4" onSubmit={(ev) => { ev.preventDefault(); if (draft.project_id && draft.subject.trim()) save.mutate(draft); }}>
               <div className="grid gap-2">
@@ -95,7 +106,10 @@ function Index() {
               {save.isError && <p className="text-sm text-destructive">Не удалось сохранить</p>}
             </form>
           )}
-          <DialogFooter><Button type="submit" form="letter-form" disabled={save.isPending}>Сохранить</Button></DialogFooter>
+          <DialogFooter className="gap-2">
+            {draft?.id && <Button type="button" variant="destructive" className="sm:mr-auto" disabled={remove.isPending} onClick={() => { if (draft.id && confirm("Удалить письмо?")) remove.mutate(draft.id); }}>Удалить</Button>}
+            {remove.isError && <p className="text-sm text-destructive">Не удалось удалить</p>}
+            <Button type="submit" form="letter-form" disabled={save.isPending}>Сохранить</Button></DialogFooter>
         </DialogContent>
       </Dialog>
     </main>
