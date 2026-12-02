@@ -1,5 +1,5 @@
 export const STATUS_COLORS: Record<string, string> = {
-  "Макет": "#a61c1c",
+  "Проект": "#a61c1c",
   "Согласование": "#f4ccca",
   "Правки в макет": "#fce5a3",
   "Корректура/перевод": "#e3d3ef",

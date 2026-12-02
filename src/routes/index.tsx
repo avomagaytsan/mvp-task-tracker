@@ -132,7 +132,7 @@ function Index() {
     <main className="mx-auto max-w-6xl px-4 py-10">
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold text-foreground">Задачи</h1>
-        <Button onClick={() => { save.reset(); setErrs({}); setDraft({ status: "Макет", assignee_id: "", project_id: "", subject: "", launch_date: "", comment: "" }); }}>Новое письмо</Button>
+        <Button onClick={() => { save.reset(); setErrs({}); setDraft({ status: "Проект", assignee_id: "", project_id: "", subject: "", launch_date: "", comment: "" }); }}>Новое письмо</Button>
       </div>
       <div className="mt-6 flex flex-wrap gap-2">
         <select aria-label="Фильтр по проекту" value={fProject} onChange={(e) => setFProject(e.target.value)} className={sel}>
