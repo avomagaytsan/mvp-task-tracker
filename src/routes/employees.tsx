@@ -13,7 +13,7 @@ export const Route = createFileRoute("/employees")({
 });
 
 type Vac = { date_from: string; date_to: string };
-type Employee = { id: string; name: string; role: string; vacations: Vac[] };
+type Employee = { id: string; name: string; role: string; position: number; vacations: Vac[] };
 type Draft = { id?: string; name: string; role: string; vacations: Vac[] };
 const empty: Draft = { name: "", role: "", vacations: [] };
 
@@ -25,7 +25,7 @@ function EmployeesPage() {
   const { data = [], isLoading, error } = useQuery({
     queryKey: ["employees"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("employees").select("id, name, role, vacations(date_from, date_to)").order("name");
+      const { data, error } = await supabase.from("employees").select("id, name, role, position, vacations(date_from, date_to)").order("position").order("name");
       if (error) throw error;
       return (data as Employee[]).map((e) => ({ ...e, vacations: [...e.vacations].sort((a, b) => a.date_from.localeCompare(b.date_from)) }));
     },
@@ -40,7 +40,8 @@ function EmployeesPage() {
         const { error: delErr } = await supabase.from("vacations").delete().eq("employee_id", id);
         if (delErr) throw delErr;
       } else {
-        const { data, error } = await supabase.from("employees").insert(row).select("id").single();
+        const maxPos = Math.max(0, ...(qc.getQueryData<Employee[]>(["employees"]) ?? []).map((e) => e.position));
+        const { data, error } = await supabase.from("employees").insert({ ...row, position: maxPos + 1 }).select("id").single();
         if (error) throw error;
         id = data.id;
       }
@@ -51,6 +52,19 @@ function EmployeesPage() {
       }
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["employees"] }); setDraft(null); },
+  });
+  const move = useMutation({
+    mutationFn: async ({ i, dir }: { i: number; dir: -1 | 1 }) => {
+      const list = [...data];
+      const j = i + dir;
+      [list[i], list[j]] = [list[j], list[i]];
+      const changed = list.map((e, k) => ({ id: e.id, position: k + 1 })).filter((u, k) => data[k].id !== u.id || data[k].position !== k + 1);
+      for (const u of changed) {
+        const { error } = await supabase.from("employees").update({ position: u.position }).eq("id", u.id);
+        if (error) throw error;
+      }
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["employees"] }),
   });
   const badDates = !!draft && draft.vacations.some((v) => v.date_from && v.date_to && v.date_to < v.date_from);
   const incomplete = !!draft && draft.vacations.some((v) => !v.date_from !== !v.date_to);
@@ -69,11 +83,15 @@ function EmployeesPage() {
           : (
           <table className="w-full text-sm">
             <thead className="bg-muted text-left text-muted-foreground">
-              <tr><th className="p-3 font-medium">Имя</th><th className="p-3 font-medium">Роль</th><th className="p-3 font-medium">Отпуска</th><th className="p-3" /></tr>
+              <tr><th className="w-20 p-3" /><th className="p-3 font-medium">Имя</th><th className="p-3 font-medium">Роль</th><th className="p-3 font-medium">Отпуска</th><th className="p-3" /></tr>
             </thead>
             <tbody>
-              {data.map((e) => (
+              {data.map((e, i) => (
                 <tr key={e.id} className="border-t border-border">
+                  <td className="p-3 whitespace-nowrap">
+                    <Button variant="ghost" size="sm" aria-label="Переместить выше" disabled={i === 0 || move.isPending} onClick={() => move.mutate({ i, dir: -1 })}>↑</Button>
+                    <Button variant="ghost" size="sm" aria-label="Переместить ниже" disabled={i === data.length - 1 || move.isPending} onClick={() => move.mutate({ i, dir: 1 })}>↓</Button>
+                  </td>
                   <td className="p-3 font-medium text-foreground">{e.name}</td>
                   <td className="p-3">{e.role || "—"}</td>
                   <td className="p-3">{e.vacations.length ? e.vacations.map((v, i) => <div key={i}>с {fmt(v.date_from)} по {fmt(v.date_to)}</div>) : "—"}</td>

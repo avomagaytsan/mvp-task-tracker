@@ -1,0 +1,2 @@
+ALTER TABLE public.employees ADD COLUMN position integer NOT NULL DEFAULT 0;
+UPDATE public.employees e SET position = s.rn FROM (SELECT id, row_number() OVER (ORDER BY name) AS rn FROM public.employees) s WHERE e.id = s.id;

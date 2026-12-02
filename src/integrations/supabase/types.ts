@@ -19,6 +19,7 @@ export type Database = {
           created_at: string
           id: string
           name: string
+          position: number
           role: string
           updated_at: string
           vacation_from: string | null
@@ -29,6 +30,7 @@ export type Database = {
           created_at?: string
           id?: string
           name: string
+          position?: number
           role?: string
           updated_at?: string
           vacation_from?: string | null
@@ -38,6 +40,7 @@ export type Database = {
           created_at?: string
           id?: string
           name?: string
+          position?: number
           role?: string
           updated_at?: string
           vacation_from?: string | null
