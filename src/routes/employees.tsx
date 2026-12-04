@@ -38,7 +38,7 @@ function EmployeesPage() {
   });
   const save = useMutation({
     mutationFn: async (d: Draft) => {
-      assertOnline();
+      await assertOnline();
       const row = { name: d.name.trim(), role: d.role.trim(), is_demo: isTester || d.is_demo };
       let id = d.id;
       if (id) {
@@ -64,7 +64,7 @@ function EmployeesPage() {
   });
   const move = useMutation({
     mutationFn: async ({ i, dir }: { i: number; dir: -1 | 1 }) => {
-      assertOnline();
+      await assertOnline();
       const list = [...data];
       const j = i + dir;
       const current = list[i], adjacent = list[j];

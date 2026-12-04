@@ -7,6 +7,7 @@ import { Route } from "@/routes/index";
 import { Route as ProjectsRoute } from "@/routes/projects";
 import { ConnectionStatus } from "@/components/connection-status";
 import { assertOnline, isNetworkError, mutationErrorMessage } from "@/lib/mutation-errors";
+import { checkConnection, getOnlineStatus, reportDisconnected } from "@/lib/connection";
 
 const mocks = vi.hoisted(() => ({ write: vi.fn(), error: vi.fn(), success: vi.fn(), letters: [] as unknown[], readFailure: false }));
 vi.mock("sonner", () => ({ toast: { error: mocks.error, success: mocks.success } }));
@@ -56,13 +57,20 @@ function makeClient() {
   return qc;
 }
 
-beforeEach(() => { vi.clearAllMocks(); mocks.readFailure = false; setOnline(true); mocks.write.mockRejectedValue(new TypeError("Failed to fetch")); });
-afterEach(() => { cleanup(); setOnline(true); });
+beforeEach(async () => {
+  vi.clearAllMocks();
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true }));
+  mocks.readFailure = false;
+  setOnline(true);
+  await checkConnection();
+  mocks.write.mockRejectedValue(new TypeError("Failed to fetch"));
+});
+afterEach(() => { cleanup(); setOnline(true); vi.unstubAllGlobals(); });
 
 describe("Offline mutations", () => {
   it("executes once and errors instead of pausing or replaying on reconnect", async () => {
     const qc = makeClient();
-    const mutationFn = vi.fn(async () => { assertOnline(); });
+    const mutationFn = vi.fn(async () => { await assertOnline(); });
     const onError = vi.fn();
     setOnline(false);
     const mutation = qc.getMutationCache().build(qc, { mutationFn, onError });
@@ -174,6 +182,7 @@ describe("Offline mutations", () => {
     expect(screen.getByLabelText("Исполнитель письма «Проверка сети»")).toBeDisabled();
     expect(screen.getByLabelText("Власть РФ для письма «Проверка сети»")).toBeDisabled();
     setOnline(true);
+    await act(async () => { await checkConnection(); });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["letters"] });
     expect(mocks.write).not.toHaveBeenCalled();
     qc.clear();
@@ -190,9 +199,79 @@ describe("Offline mutations", () => {
     expect(mocks.write).not.toHaveBeenCalled();
     qc.clear();
   });
+
+  it("blocks a write when fetch fails even though navigator stays online", async () => {
+    const qc = setup();
+    vi.mocked(fetch).mockRejectedValue(new TypeError("Failed to fetch"));
+    fireEvent.change(screen.getByLabelText("Статус письма «Проверка сети»"), { target: { value: "Согласование" } });
+    await waitFor(() => expect(qc.getMutationCache().getAll().at(-1)?.state.status).toBe("error"));
+    expect(navigator.onLine).toBe(true);
+    expect(getOnlineStatus()).toBe(false);
+    expect(mocks.write).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Статус письма «Проверка сети»")).toHaveValue("Проект");
+    expect(screen.getByRole("button", { name: "Новое письмо" })).toBeDisabled();
+    vi.mocked(fetch).mockResolvedValue({ ok: true } as Response);
+    await act(async () => { await checkConnection(); });
+    expect(screen.getByRole("button", { name: "Новое письмо" })).not.toBeDisabled();
+    expect(mocks.write).not.toHaveBeenCalled();
+    qc.clear();
+  });
+
+  it("detects failed connectivity without an offline event or attempted write", async () => {
+    const qc = setup();
+    vi.mocked(fetch).mockRejectedValue(new TypeError("Failed to fetch"));
+    await act(async () => { await checkConnection(); });
+    expect(navigator.onLine).toBe(true);
+    expect(screen.getByRole("button", { name: "Новое письмо" })).toBeDisabled();
+    expect(mocks.write).not.toHaveBeenCalled();
+    qc.clear();
+  });
+
+  it("does not queue mutations on a QueryClient retained before the update", async () => {
+    const qc = makeClient();
+    qc.setDefaultOptions({ mutations: { networkMode: "online", retry: 3 } });
+    render(<QueryClientProvider client={qc}><ConnectionStatus /></QueryClientProvider>);
+    setOnline(false);
+    const mutationFn = vi.fn(async () => { await assertOnline(); });
+    const mutation = qc.getMutationCache().build(qc, { networkMode: "online", mutationFn });
+    await expect(mutation.execute(undefined)).rejects.toThrow("Failed to fetch");
+    expect(mutation.state.isPaused).toBe(false);
+    expect(mutation.state.status).toBe("error");
+    setOnline(true);
+    await act(async () => { await checkConnection(); await qc.resumePausedMutations(); });
+    expect(mutationFn).toHaveBeenCalledOnce();
+    qc.clear();
+  });
 });
 
 describe("Mutation error classification", () => {
+  it("does not let an older successful probe erase a newer disconnection", async () => {
+    let finish: ((response: Response) => void) | undefined;
+    vi.mocked(fetch).mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    const pending = checkConnection();
+    reportDisconnected();
+    if (!finish) throw new Error("Probe not started");
+    finish({ ok: true } as Response);
+    expect(await pending).toBe(false);
+    expect(getOnlineStatus()).toBe(false);
+  });
+
+  it("aborts a stalled connectivity read after three seconds", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(fetch).mockImplementation((_url, options) => new Promise((_resolve, reject) => {
+        options?.signal?.addEventListener("abort", () => reject(new TypeError("Failed to fetch")));
+      }));
+      const pending = checkConnection();
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(await pending).toBe(false);
+      expect(getOnlineStatus()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+      vi.mocked(fetch).mockResolvedValue({ ok: true } as Response);
+    }
+  });
+
   it("recognizes a failed fetch wrapped by Supabase", () => {
     expect(isNetworkError({ message: "TypeError: Failed to fetch" })).toBe(true);
   });

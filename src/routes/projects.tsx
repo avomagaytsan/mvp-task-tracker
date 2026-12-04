@@ -63,7 +63,7 @@ function ProjectsPage() {
   });
   const save = useMutation({
     mutationFn: async (d: Draft) => {
-      assertOnline();
+      await assertOnline();
       const row = { name: d.name.trim(), short_name: d.short_name.trim(), city: d.city.trim(), date_from: d.date_from || null, date_to: d.date_to || null, is_demo: isTester || d.is_demo };
       const { data: saved, error } = d.id ? await supabase.from("projects").update(row).eq("id", d.id).select("id") : await supabase.from("projects").insert(row).select("id");
       if (error) throw error;
@@ -74,7 +74,7 @@ function ProjectsPage() {
 
   const remove = useMutation({
     mutationFn: async (p: Project) => {
-      assertOnline();
+      await assertOnline();
       const { data: deleted, error } = await supabase.from("projects").delete().eq("id", p.id).select("id");
       if (error) throw error;
       if (!deleted?.length) throw new RightsError();

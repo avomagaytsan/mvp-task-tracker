@@ -107,7 +107,7 @@ function Index() {
   const statuses = (weightsQ.data ?? []).map((w) => w.status);
   const save = useMutation({
     mutationFn: async (d: Draft) => {
-      assertOnline();
+      await assertOnline();
       const row: { status: string; assignee_id?: string | null; suggested_assignee_id?: string | null; project_id: string; subject: string; launch_date: string | null; comment: string; vlast_rf: boolean | null; is_demo?: boolean } = { status: d.status, project_id: d.project_id, subject: d.subject.trim(), launch_date: d.launch_date || null, comment: d.comment.trim(), vlast_rf: d.vlast === "" ? null : d.vlast === "yes" };
       if (isManager) { row.assignee_id = d.assignee_id || null; row.is_demo = isTester || d.is_demo; }
       if (!d.id) row.suggested_assignee_id = d.suggested_id ?? null;
@@ -126,7 +126,7 @@ function Index() {
   });
   const quick = useMutation({
     mutationFn: async ({ id, patch }: { id: string; patch: { status?: string; comment?: string; vlast_rf?: boolean | null; assignee_id?: string | null }; from_id?: string | null; is_demo?: boolean }) => {
-      assertOnline();
+      await assertOnline();
       const { data: res, error } = await supabase.from("letters").update(patch).eq("id", id).select("id");
       if (error) throw error;
       if (!res?.length) throw new RightsError();
@@ -140,7 +140,7 @@ function Index() {
   });
   const remove = useMutation({
     mutationFn: async (id: string) => {
-      assertOnline();
+      await assertOnline();
       const { data: res, error } = await supabase.from("letters").delete().eq("id", id).select("id");
       if (error) throw error;
       if (!res?.length) throw new RightsError();

@@ -38,7 +38,7 @@ function AccessPage() {
   const fail = (err: Error) => toast.error(err.message.includes("последнего") ? "Нельзя лишить роли последнего руководителя" : err.message.includes("собственную") ? "Нельзя менять собственную роль" : mutationErrorMessage(err));
   const setRole = useMutation({
     mutationFn: async ({ id, role }: { id: string; role: AppRole }) => {
-      assertOnline();
+      await assertOnline();
       const { data: saved, error } = await supabase.from("user_roles").update({ role }).eq("user_id", id).select("user_id");
       if (error) throw error;
       if (!saved?.length) throw new RightsError();
@@ -49,7 +49,7 @@ function AccessPage() {
   });
   const setEmployee = useMutation({
     mutationFn: async ({ id, employee_id }: { id: string; employee_id: string | null }) => {
-      assertOnline();
+      await assertOnline();
       const { data: saved, error } = await supabase.from("profiles").update({ employee_id }).eq("id", id).select("id");
       if (error) throw error;
       if (!saved?.length) throw new RightsError();

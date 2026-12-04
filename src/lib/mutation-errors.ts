@@ -1,3 +1,5 @@
+import { checkConnection, getOnlineStatus } from "@/lib/connection";
+
 export const NO_RIGHTS = "Недостаточно прав для этого действия";
 export class RightsError extends Error {}
 
@@ -7,13 +9,13 @@ export function isRightsError(error: unknown): boolean {
 
 export function isNetworkError(error: unknown): boolean {
   if (isRightsError(error)) return false;
-  if (typeof navigator !== "undefined" && navigator.onLine === false) return true;
+  if (!getOnlineStatus()) return true;
   const message = typeof error === "object" && error !== null && "message" in error ? String(error.message) : String(error);
   return /failed to fetch|fetch failed|networkerror|network request failed|load failed/i.test(message);
 }
 
-export function assertOnline(): void {
-  if (typeof navigator !== "undefined" && navigator.onLine === false) throw new TypeError("Failed to fetch");
+export async function assertOnline(): Promise<void> {
+  if (!getOnlineStatus() || !await checkConnection()) throw new TypeError("Failed to fetch");
 }
 
 export function mutationErrorMessage(error: unknown, context: "form" | "inline" | "delete" = "form"): string {

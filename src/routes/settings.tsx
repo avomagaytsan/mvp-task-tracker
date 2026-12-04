@@ -30,7 +30,7 @@ function SettingsPage() {
   useEffect(() => { setVals(Object.fromEntries(data.map((r) => [r.status, r.weight]))); }, [data]);
   const save = useMutation({
     mutationFn: async () => {
-      assertOnline();
+      await assertOnline();
       for (const r of data) {
         if (vals[r.status] !== r.weight) {
           const { data: saved, error } = await supabase.from("status_weights").update({ weight: vals[r.status] ?? r.weight }).eq("status", r.status).select("status");
