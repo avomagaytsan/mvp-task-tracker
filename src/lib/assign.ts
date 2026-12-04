@@ -36,8 +36,9 @@ export function suggestAssignee(opts: {
   const onVacation = (id: string) => !!launchDate && vacations.some((v) => v.employee_id === id && v.date_from <= launchDate && launchDate <= v.date_to);
   const loads: Load[] = employees.map((e) => {
     const items = letters.filter((l) => l.assignee_id === e.id && l.id !== excludeLetterId)
-      .map((l) => ({ subject: l.subject, status: l.status, weight: weights[l.status] ?? 0 }));
-    return { employee: e, items, load: items.reduce((s, i) => s + i.weight, 0), weighted: items.filter((i) => i.weight > 0).length };
+      .map((l) => ({ subject: l.subject, status: l.status, weight: weights[l.status] ?? 0 }))
+      .filter((i) => i.weight > 0);
+    return { employee: e, items, load: items.reduce((s, i) => s + i.weight, 0), weighted: items.length };
   });
   const heads = loads.filter((l) => isHead(l.employee));
   const skipped = loads.filter((l) => !isHead(l.employee) && onVacation(l.employee.id));

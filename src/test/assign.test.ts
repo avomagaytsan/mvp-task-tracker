@@ -30,6 +30,17 @@ describe("suggestAssignee", () => {
     const r2 = suggestAssignee({ employees: emps, vacations: [], weights: w, launchDate: null, letters: [] });
     expect(r2.suggested?.id).toBe("b");
   });
+  it("lists only letters whose status weight is above zero", () => {
+    const r = suggestAssignee({ employees: emps, vacations: [], weights: w, launchDate: null, letters: [
+      { id: "1", subject: "x", status: "Запущено", assignee_id: "b" },
+      { id: "2", subject: "y", status: "Проект", assignee_id: "b" },
+      { id: "3", subject: "z", status: "Согласование", assignee_id: "b" },
+    ] });
+    const b = r.candidates.find((c) => c.employee.id === "b");
+    expect(b?.items.map((i) => i.subject)).toEqual(["y", "z"]);
+    expect(b?.load).toBe(6);
+    expect(b?.weighted).toBe(2);
+  });
 });
 
 describe("heads are not suggested", () => {
