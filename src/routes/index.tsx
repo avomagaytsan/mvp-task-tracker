@@ -144,11 +144,11 @@ function Index() {
   const [fProject, setFProject] = useState("");
   const [fEmp, setFEmp] = useState("");
   const [fStatus, setFStatus] = useState("");
-  const [hideLaunched, setHideLaunched] = useState(false);
+  const [showLaunched, setShowLaunched] = useState(false);
   const [hideDemo, setHideDemo] = useState(false);
   const [onlyDemo, setOnlyDemo] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
-  const shown = data.filter((l) => (!fProject || l.project_id === fProject) && (!fEmp || (fEmp === "none" ? !l.assignee_id : l.assignee_id === fEmp)) && (!fStatus || l.status === fStatus) && (!hideLaunched || l.status !== "Запущено") && (!hideDemo || !l.is_demo) && (!onlyDemo || l.is_demo));
+  const shown = data.filter((l) => (!fProject || l.project_id === fProject) && (!fEmp || (fEmp === "none" ? !l.assignee_id : l.assignee_id === fEmp)) && (!fStatus || l.status === fStatus) && (fStatus === "Запущено" || showLaunched || l.status !== "Запущено") && (!hideDemo || !l.is_demo) && (!onlyDemo || l.is_demo));
   const sel = "h-9 w-44 min-w-0 shrink-0 rounded-md border border-input bg-background px-3 text-sm shadow-xs";
   const ready = !!draft && !!draft.project_id && !!draft.subject.trim();
   const bad = "border-destructive ring-1 ring-destructive";
@@ -183,8 +183,8 @@ function Index() {
           <option value="">Все статусы</option>
           {statuses.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
-        <Button variant="outline" aria-pressed={hideLaunched} onClick={() => setHideLaunched((v) => !v)} className={`h-9 shrink-0 px-3 shadow-xs ${hideLaunched ? "border-stamp bg-stamp text-stamp-foreground hover:bg-stamp/90 hover:text-stamp-foreground" : "border-stamp/30 bg-stamp/10 text-stamp hover:bg-stamp/15 hover:text-stamp"}`}>
-          {hideLaunched ? "Запущенные скрыты" : "Скрыть запущенные письма"}
+        <Button variant="outline" aria-pressed={showLaunched} onClick={() => setShowLaunched((v) => !v)} className={`h-9 shrink-0 px-3 shadow-xs ${showLaunched ? "border-stamp bg-stamp text-stamp-foreground hover:bg-stamp/90 hover:text-stamp-foreground" : "border-stamp/30 bg-stamp/10 text-stamp hover:bg-stamp/15 hover:text-stamp"}`}>
+          {showLaunched ? "Запущенные показаны" : "Показать запущенные письма"}
         </Button>
         <Button variant="outline" aria-pressed={hideDemo} onClick={() => { setHideDemo((v) => !v); setOnlyDemo(false); }} className={`h-9 shrink-0 px-3 shadow-xs ${hideDemo ? "bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground" : ""}`}>
           {hideDemo ? "Учебные скрыты" : "Скрыть учебные"}
@@ -192,7 +192,7 @@ function Index() {
         <Button variant="outline" aria-pressed={onlyDemo} onClick={() => { setOnlyDemo((v) => !v); setHideDemo(false); }} className={`h-9 shrink-0 px-3 shadow-xs ${onlyDemo ? "bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground" : ""}`}>
           {onlyDemo ? "Показаны только учебные" : "Показать только учебные"}
         </Button>
-        {(fProject || fEmp || fStatus || hideLaunched || hideDemo || onlyDemo) && <Button variant="ghost" className="h-9 shrink-0 px-3" onClick={() => { setFProject(""); setFEmp(""); setFStatus(""); setHideLaunched(false); setHideDemo(false); setOnlyDemo(false); }}>Сбросить</Button>}
+        {(fProject || fEmp || fStatus || showLaunched || hideDemo || onlyDemo) && <Button variant="ghost" className="h-9 shrink-0 px-3" onClick={() => { setFProject(""); setFEmp(""); setFStatus(""); setShowLaunched(false); setHideDemo(false); setOnlyDemo(false); }}>Сбросить</Button>}
       </div>
             <div className="mt-3 rounded-lg border border-border bg-card">
         {letters.isLoading ? <p className="p-8 text-center text-muted-foreground">Загрузка…</p>
