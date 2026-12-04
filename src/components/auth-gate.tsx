@@ -26,12 +26,19 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true); setMsg(null);
-    const { error } = mode === "in"
-      ? await supabase.auth.signInWithPassword({ email, password })
-      : await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin } });
+    if (mode === "in") {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      setBusy(false);
+      if (error) setMsg("Неверная почта или пароль");
+      return;
+    }
+    const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin } });
     setBusy(false);
-    if (error) setMsg(mode === "in" ? "Неверная почта или пароль" : "Не удалось зарегистрироваться");
-    else if (mode === "up") setMsg("Проверьте почту, чтобы подтвердить регистрацию");
+    // Supabase does not create a duplicate account; it returns a user with no identities instead.
+    const exists = error?.code === "user_already_exists" || (!!data?.user && (data.user.identities?.length ?? 0) === 0);
+    if (exists) setMsg("Пользователь с такой почтой уже зарегистрирован. Войдите или восстановите пароль.");
+    else if (error) setMsg("Не удалось зарегистрироваться");
+    else setMsg("Проверьте почту, чтобы подтвердить регистрацию");
   };
 
   return (
