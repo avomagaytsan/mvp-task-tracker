@@ -1,3 +1,5 @@
+import { useOnlineStatus } from "@/hooks/use-online-status";
+import { assertOnline, mutationErrorMessage, RightsError } from "@/lib/mutation-errors";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -5,7 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useIsManager, type AppRole } from "@/hooks/use-is-manager";
 
 export const Route = createFileRoute("/access")({
-  head: () => ({ meta: [{ title: "Доступ · Трекер рассылок" }, { name: "description", content: "Роли пользователей" }] }),
+  head: () => ({ meta: [{ title: "Доступ · Трекер рассылок" }, { name: "description", content: "Роли пользователей" }, { property: "og:title", content: "Доступ · Трекер рассылок" }, { property: "og:description", content: "Роли пользователей" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: AccessPage,
 });
 
@@ -15,6 +17,7 @@ const selectCls = "h-9 w-full min-w-0 rounded-lg border border-input bg-backgrou
 function AccessPage() {
   const isManager = useIsManager();
   const qc = useQueryClient();
+  const online = useOnlineStatus();
   const { data, isLoading } = useQuery({
     queryKey: ["access"],
     enabled: isManager,
@@ -32,11 +35,13 @@ function AccessPage() {
       return { users: p.data.map((x) => ({ ...x, role: roles.get(x.id) ?? "none" })), employees: e.data, me: u.data.user?.id };
     },
   });
-  const fail = (err: Error) => toast.error(err.message.includes("последнего") ? "Нельзя лишить роли последнего руководителя" : err.message.includes("собственную") ? "Нельзя менять собственную роль" : "Не удалось сохранить, попробуйте ещё раз");
+  const fail = (err: Error) => toast.error(err.message.includes("последнего") ? "Нельзя лишить роли последнего руководителя" : err.message.includes("собственную") ? "Нельзя менять собственную роль" : mutationErrorMessage(err));
   const setRole = useMutation({
     mutationFn: async ({ id, role }: { id: string; role: AppRole }) => {
-      const { error } = await supabase.from("user_roles").update({ role }).eq("user_id", id);
+      assertOnline();
+      const { data: saved, error } = await supabase.from("user_roles").update({ role }).eq("user_id", id).select("user_id");
       if (error) throw error;
+      if (!saved?.length) throw new RightsError();
     },
     onSuccess: () => toast.success("Роль изменена"),
     onError: fail,
@@ -44,8 +49,10 @@ function AccessPage() {
   });
   const setEmployee = useMutation({
     mutationFn: async ({ id, employee_id }: { id: string; employee_id: string | null }) => {
-      const { error } = await supabase.from("profiles").update({ employee_id }).eq("id", id);
+      assertOnline();
+      const { data: saved, error } = await supabase.from("profiles").update({ employee_id }).eq("id", id).select("id");
       if (error) throw error;
+      if (!saved?.length) throw new RightsError();
     },
     onSuccess: () => toast.success("Сотрудник привязан"),
     onError: fail,
@@ -67,14 +74,14 @@ function AccessPage() {
                 <tr key={u.id} className="border-b border-border last:border-0">
                   <td className="p-3 align-middle">{u.email}{u.id === data.me && <span className="ml-2 text-muted-foreground">(вы)</span>}</td>
                   <td className="w-48 p-3">
-                    <select aria-label={`Роль: ${u.email}`} className={selectCls} value={u.role} disabled={u.id === data.me}
+                    <select aria-label={`Роль: ${u.email}`} className={selectCls} value={u.role} disabled={!online || setRole.isPending || u.id === data.me}
                       title={u.id === data.me ? "Свою роль менять нельзя" : undefined}
                       onChange={(e) => setRole.mutate({ id: u.id, role: e.target.value as AppRole })}>
                       {(Object.keys(ROLE_LABELS) as AppRole[]).map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
                     </select>
                   </td>
                   <td className="w-56 p-3">
-                    <select aria-label={`Сотрудник: ${u.email}`} className={selectCls} value={u.employee_id ?? ""}
+                    <select disabled={!online || setEmployee.isPending} aria-label={`Сотрудник: ${u.email}`} className={selectCls} value={u.employee_id ?? ""}
                       onChange={(e) => setEmployee.mutate({ id: u.id, employee_id: e.target.value || null })}>
                       <option value="">Не выбран</option>
                       {data.employees.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}

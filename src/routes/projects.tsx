@@ -1,3 +1,5 @@
+import { useOnlineStatus } from "@/hooks/use-online-status";
+import { assertOnline, mutationErrorMessage, RightsError, isNetworkError } from "@/lib/mutation-errors";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -46,6 +48,7 @@ const period = (p: Project) => {
 
 function ProjectsPage() {
   const qc = useQueryClient();
+  const online = useOnlineStatus();
   const isTester = useIsTester();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [deleting, setDeleting] = useState<Project | null>(null);
@@ -60,17 +63,21 @@ function ProjectsPage() {
   });
   const save = useMutation({
     mutationFn: async (d: Draft) => {
+      assertOnline();
       const row = { name: d.name.trim(), short_name: d.short_name.trim(), city: d.city.trim(), date_from: d.date_from || null, date_to: d.date_to || null, is_demo: isTester || d.is_demo };
-      const { error } = d.id ? await supabase.from("projects").update(row).eq("id", d.id) : await supabase.from("projects").insert(row);
+      const { data: saved, error } = d.id ? await supabase.from("projects").update(row).eq("id", d.id).select("id") : await supabase.from("projects").insert(row).select("id");
       if (error) throw error;
+      if (!saved?.length) throw new RightsError();
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["projects"] }); setDraft(null); },
   });
 
   const remove = useMutation({
     mutationFn: async (p: Project) => {
-      const { error } = await supabase.from("projects").delete().eq("id", p.id);
+      assertOnline();
+      const { data: deleted, error } = await supabase.from("projects").delete().eq("id", p.id).select("id");
       if (error) throw error;
+      if (!deleted?.length) throw new RightsError();
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["projects"] });
@@ -80,7 +87,7 @@ function ProjectsPage() {
     },
     onError: (error) => {
       setDeleting(null);
-      toast.error(projectDeleteError(error));
+      toast.error(isNetworkError(error) || error instanceof RightsError ? mutationErrorMessage(error, "delete") : projectDeleteError(error));
     },
   });
 
@@ -90,7 +97,7 @@ function ProjectsPage() {
     <main className="mx-auto max-w-6xl px-4 py-10">
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold text-foreground">Проекты</h1>
-        <Button onClick={() => setDraft({ name: "", short_name: "", city: "", date_from: "", date_to: "", is_demo: isTester })}>Добавить проект</Button>
+        <Button disabled={!online} onClick={() => setDraft({ name: "", short_name: "", city: "", date_from: "", date_to: "", is_demo: isTester })}>Добавить проект</Button>
       </div>
       <div className="mt-6">
         <Button variant="outline" aria-pressed={onlyDemo} onClick={() => setOnlyDemo((v) => !v)} className={`h-9 px-3 shadow-xs ${onlyDemo ? "bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground" : ""}`}>
@@ -109,7 +116,7 @@ function ProjectsPage() {
                 <div className="min-w-0"><div className="truncate font-medium text-foreground">{p.short_name && <span className="mr-2 rounded bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">{p.short_name}</span>}{p.name}{p.is_demo && <span className="ml-2 rounded-sm border border-border bg-muted px-1.5 py-0.5 align-middle text-[11px] font-medium text-muted-foreground">учебная</span>}</div>{(p.city || period(p)) && <div className="text-sm text-muted-foreground">{[p.city, period(p)].filter(Boolean).join(" · ")}</div>}</div>
                 <div className="flex shrink-0 gap-2">
                   <Button variant="outline" size="sm" onClick={() => setDraft({ id: p.id, name: p.name, short_name: p.short_name, city: p.city, date_from: p.date_from ?? "", date_to: p.date_to ?? "", is_demo: p.is_demo })}>Изменить</Button>
-                  <Button variant="outline" size="sm" disabled={remove.isPending} onClick={() => setDeleting(p)}>Удалить</Button>
+                  <Button variant="outline" size="sm" disabled={!online || remove.isPending} onClick={() => setDeleting(p)}>Удалить</Button>
                 </div>
               </li>
             ))}
@@ -120,7 +127,7 @@ function ProjectsPage() {
         <DialogContent>
           <DialogHeader><DialogTitle>{draft?.id ? "Изменить проект" : "Новый проект"}</DialogTitle></DialogHeader>
           {draft && (
-            <form id="proj-form" className="grid gap-4" onSubmit={(ev) => { ev.preventDefault(); if (draft.name.trim() && !badDates) save.mutate(draft); }}>
+            <form id="proj-form" className="grid gap-4" onSubmit={(ev) => { ev.preventDefault(); if (online && !save.isPending && draft.name.trim() && !badDates) save.mutate(draft); }}>
               <div className="grid gap-2"><Label htmlFor="proj-name">Название</Label><Input id="proj-name" required value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></div>
               <div className="grid gap-2"><Label htmlFor="proj-short">Аббревиатура</Label><Input id="proj-short" maxLength={20} value={draft.short_name} onChange={(e) => setDraft({ ...draft, short_name: e.target.value })} /></div>
               <div className="grid gap-2"><Label htmlFor="proj-city">Город</Label><Input id="proj-city" value={draft.city} onChange={(e) => setDraft({ ...draft, city: e.target.value })} /></div>
@@ -130,10 +137,10 @@ function ProjectsPage() {
                 <div className="grid gap-2"><Label htmlFor="proj-to">Окончание</Label><Input id="proj-to" type="date" value={draft.date_to} onChange={(e) => setDraft({ ...draft, date_to: e.target.value })} /></div>
               </div>
               {badDates && <p className="text-sm text-destructive">Дата окончания раньше даты начала</p>}
-              {save.isError && <p className="text-sm text-destructive">Не удалось сохранить</p>}
+              {(save.isError || !online) && <p className="text-sm text-destructive">{mutationErrorMessage(save.error)}</p>}
             </form>
           )}
-          <DialogFooter><Button type="submit" form="proj-form" disabled={save.isPending}>Сохранить</Button></DialogFooter>
+          <DialogFooter><Button type="submit" form="proj-form" disabled={!online || save.isPending}>Сохранить</Button></DialogFooter>
         </DialogContent>
       </Dialog>
       <AlertDialog open={!!deleting} onOpenChange={(open) => !open && !remove.isPending && setDeleting(null)}>
@@ -143,8 +150,8 @@ function ProjectsPage() {
             <AlertDialogDescription>Проект «{deleting?.name}». {projectDeleteConsequence(deleting?.letters[0]?.count ?? 0)}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={remove.isPending}>Отмена</AlertDialogCancel>
-            <AlertDialogAction disabled={remove.isPending} className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={(event) => { event.preventDefault(); if (deleting) remove.mutate(deleting); }}>
+            <AlertDialogCancel disabled={!online || remove.isPending}>Отмена</AlertDialogCancel>
+            <AlertDialogAction disabled={!online || remove.isPending} className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={(event) => { event.preventDefault(); if (deleting) remove.mutate(deleting); }}>
               {remove.isPending ? "Удаляем…" : "Удалить"}
             </AlertDialogAction>
           </AlertDialogFooter>

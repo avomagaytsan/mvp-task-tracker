@@ -1,3 +1,6 @@
+import { toast } from "sonner";
+import { useOnlineStatus } from "@/hooks/use-online-status";
+import { assertOnline, mutationErrorMessage, RightsError } from "@/lib/mutation-errors";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -9,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/employees")({
-  head: () => ({ meta: [{ title: "Сотрудники · Трекер рассылок" }, { name: "description", content: "Список сотрудников отдела" }] }),
+  head: () => ({ meta: [{ title: "Сотрудники · Трекер рассылок" }, { name: "description", content: "Список сотрудников отдела" }, { property: "og:title", content: "Сотрудники · Трекер рассылок" }, { property: "og:description", content: "Список сотрудников отдела" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: EmployeesPage,
 });
 
@@ -22,6 +25,7 @@ const fmt = (d: string | null) => (d ? new Date(d + "T00:00:00").toLocaleDateStr
 
 function EmployeesPage() {
   const qc = useQueryClient();
+  const online = useOnlineStatus();
   const isTester = useIsTester();
   const [draft, setDraft] = useState<Draft | null>(null);
   const { data = [], isLoading, error } = useQuery({
@@ -34,11 +38,13 @@ function EmployeesPage() {
   });
   const save = useMutation({
     mutationFn: async (d: Draft) => {
+      assertOnline();
       const row = { name: d.name.trim(), role: d.role.trim(), is_demo: isTester || d.is_demo };
       let id = d.id;
       if (id) {
-        const { error } = await supabase.from("employees").update(row).eq("id", id);
+        const { data: saved, error } = await supabase.from("employees").update(row).eq("id", id).select("id");
         if (error) throw error;
+        if (!saved?.length) throw new RightsError();
         const { error: delErr } = await supabase.from("vacations").delete().eq("employee_id", id);
         if (delErr) throw delErr;
       } else {
@@ -47,7 +53,8 @@ function EmployeesPage() {
         if (error) throw error;
         id = data.id;
       }
-      const vacs = d.vacations.filter((v) => v.date_from && v.date_to).map((v) => ({ ...v, employee_id: id! }));
+      if (!id) throw new RightsError();
+      const vacs = d.vacations.filter((v) => v.date_from && v.date_to).map((v) => ({ ...v, employee_id: id }));
       if (vacs.length) {
         const { error } = await supabase.from("vacations").insert(vacs);
         if (error) throw error;
@@ -57,16 +64,21 @@ function EmployeesPage() {
   });
   const move = useMutation({
     mutationFn: async ({ i, dir }: { i: number; dir: -1 | 1 }) => {
+      assertOnline();
       const list = [...data];
       const j = i + dir;
-      [list[i], list[j]] = [list[j]!, list[i]!];
+      const current = list[i], adjacent = list[j];
+      if (!current || !adjacent) return;
+      [list[i], list[j]] = [adjacent, current];
       const changed = list.map((e, k) => ({ id: e.id, position: k + 1 })).filter((u, k) => data[k]?.id !== u.id || data[k]?.position !== k + 1);
       for (const u of changed) {
-        const { error } = await supabase.from("employees").update({ position: u.position }).eq("id", u.id);
+        const { data: saved, error } = await supabase.from("employees").update({ position: u.position }).eq("id", u.id).select("id");
         if (error) throw error;
+        if (!saved?.length) throw new RightsError();
       }
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["employees"] }),
+    onError: (error) => toast.error(mutationErrorMessage(error, "inline")),
   });
   const badDates = !!draft && draft.vacations.some((v) => v.date_from && v.date_to && v.date_to < v.date_from);
   const incomplete = !!draft && draft.vacations.some((v) => !v.date_from !== !v.date_to);
@@ -76,7 +88,7 @@ function EmployeesPage() {
     <main className="mx-auto max-w-6xl px-4 py-10">
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold text-foreground">Сотрудники</h1>
-        <Button onClick={() => setDraft({ ...empty, is_demo: isTester })}>Добавить сотрудника</Button>
+        <Button disabled={!online} onClick={() => setDraft({ ...empty, is_demo: isTester })}>Добавить сотрудника</Button>
       </div>
       <div className="mt-6 overflow-x-auto rounded-lg border border-border bg-card">
         {isLoading ? <p className="p-8 text-center text-muted-foreground">Загрузка…</p>
@@ -91,8 +103,8 @@ function EmployeesPage() {
               {data.map((e, i) => (
                 <tr key={e.id} className="border-t border-border">
                   <td className="p-3 whitespace-nowrap">
-                    <Button variant="ghost" size="sm" aria-label="Переместить выше" disabled={i === 0 || move.isPending} onClick={() => move.mutate({ i, dir: -1 })}>↑</Button>
-                    <Button variant="ghost" size="sm" aria-label="Переместить ниже" disabled={i === data.length - 1 || move.isPending} onClick={() => move.mutate({ i, dir: 1 })}>↓</Button>
+                    <Button variant="ghost" size="sm" aria-label="Переместить выше" disabled={i === 0 || !online || move.isPending} onClick={() => move.mutate({ i, dir: -1 })}>↑</Button>
+                    <Button variant="ghost" size="sm" aria-label="Переместить ниже" disabled={i === data.length - 1 || !online || move.isPending} onClick={() => move.mutate({ i, dir: 1 })}>↓</Button>
                   </td>
                   <td className="p-3 font-medium text-foreground">{e.name}{e.is_demo && <span className="ml-2 rounded-sm border border-border bg-muted px-1.5 py-0.5 align-middle text-[11px] font-medium text-muted-foreground">учебная</span>}</td>
                   <td className="p-3">{e.role || "—"}</td>
@@ -110,7 +122,7 @@ function EmployeesPage() {
         <DialogContent>
           <DialogHeader><DialogTitle>{draft?.id ? "Изменить сотрудника" : "Новый сотрудник"}</DialogTitle></DialogHeader>
           {draft && (
-            <form id="emp-form" className="grid gap-4" onSubmit={(ev) => { ev.preventDefault(); if (draft.name.trim() && !badDates && !incomplete) save.mutate(draft); }}>
+            <form id="emp-form" className="grid gap-4" onSubmit={(ev) => { ev.preventDefault(); if (online && !save.isPending && draft.name.trim() && !badDates && !incomplete) save.mutate(draft); }}>
               <div className="grid gap-2"><Label htmlFor="emp-name">Имя</Label><Input id="emp-name" required value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></div>
               <div className="grid gap-2"><Label htmlFor="emp-role">Роль</Label><Input id="emp-role" value={draft.role} onChange={(e) => setDraft({ ...draft, role: e.target.value })} /></div>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.is_demo} disabled={isTester} onChange={(e) => setDraft({ ...draft, is_demo: e.target.checked })} className="size-4 accent-primary" />Учебная запись</label>
@@ -128,10 +140,10 @@ function EmployeesPage() {
               </div>
               {incomplete && <p className="text-sm text-destructive">Укажите обе даты у каждого отпуска</p>}
               {badDates && <p className="text-sm text-destructive">Дата окончания отпуска раньше даты начала</p>}
-              {save.isError && <p className="text-sm text-destructive">Не удалось сохранить</p>}
+              {(save.isError || !online) && <p className="text-sm text-destructive">{mutationErrorMessage(save.error)}</p>}
             </form>
           )}
-          <DialogFooter><Button type="submit" form="emp-form" disabled={save.isPending}>Сохранить</Button></DialogFooter>
+          <DialogFooter><Button type="submit" form="emp-form" disabled={!online || save.isPending}>Сохранить</Button></DialogFooter>
         </DialogContent>
       </Dialog>
     </main>

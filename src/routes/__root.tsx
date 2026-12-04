@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 
 import { SiteHeader } from "../components/site-header";
 import { AuthGate } from "../components/auth-gate";
+import { ConnectionStatus } from "../components/connection-status";
 import { Toaster } from "../components/ui/sonner";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -131,6 +132,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <SiteHeader />
+      <ConnectionStatus />
       <AuthGate>
         <Outlet />
         <Toaster position="top-center" />

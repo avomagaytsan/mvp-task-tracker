@@ -1,3 +1,5 @@
+import { useOnlineStatus } from "@/hooks/use-online-status";
+import { assertOnline, mutationErrorMessage, RightsError } from "@/lib/mutation-errors";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -8,12 +10,13 @@ import { useIsManager } from "@/hooks/use-is-manager";
 import { STATUS_COLORS } from "@/lib/assign";
 
 export const Route = createFileRoute("/settings")({
-  head: () => ({ meta: [{ title: "Настройки · Трекер рассылок" }, { name: "description", content: "Веса статусов писем" }] }),
+  head: () => ({ meta: [{ title: "Настройки · Трекер рассылок" }, { name: "description", content: "Веса статусов писем" }, { property: "og:title", content: "Настройки · Трекер рассылок" }, { property: "og:description", content: "Веса статусов писем" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: SettingsPage,
 });
 
 function SettingsPage() {
   const qc = useQueryClient();
+  const online = useOnlineStatus();
   const isManager = useIsManager();
   const { data = [], isLoading } = useQuery({
     queryKey: ["status-weights"],
@@ -27,10 +30,12 @@ function SettingsPage() {
   useEffect(() => { setVals(Object.fromEntries(data.map((r) => [r.status, r.weight]))); }, [data]);
   const save = useMutation({
     mutationFn: async () => {
+      assertOnline();
       for (const r of data) {
         if (vals[r.status] !== r.weight) {
-          const { error } = await supabase.from("status_weights").update({ weight: vals[r.status] ?? r.weight }).eq("status", r.status);
+          const { data: saved, error } = await supabase.from("status_weights").update({ weight: vals[r.status] ?? r.weight }).eq("status", r.status).select("status");
           if (error) throw error;
+          if (!saved?.length) throw new RightsError();
         }
       }
     },
@@ -57,9 +62,9 @@ function SettingsPage() {
       </div>
       {isManager && (
         <div className="mt-4 flex items-center gap-3">
-          <Button onClick={() => save.mutate()} disabled={save.isPending}>Сохранить веса</Button>
+          <Button onClick={() => save.mutate()} disabled={!online || save.isPending}>Сохранить веса</Button>
           {save.isSuccess && <span className="text-sm text-muted-foreground">Сохранено</span>}
-          {save.isError && <span className="text-sm text-destructive">Не удалось сохранить</span>}
+          {save.isError && <span className="text-sm text-destructive">{mutationErrorMessage(save.error)}</span>}
         </div>
       )}
     </main>

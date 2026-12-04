@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useIsManager } from "@/hooks/use-is-manager";
 
 export const Route = createFileRoute("/metrics")({
-  head: () => ({ meta: [{ title: "Метрики · Трекер рассылок" }, { name: "description", content: "Метрики работы отдела" }] }),
+  head: () => ({ meta: [{ title: "Метрики · Трекер рассылок" }, { name: "description", content: "Метрики работы отдела" }, { property: "og:title", content: "Метрики · Трекер рассылок" }, { property: "og:description", content: "Метрики работы отдела" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: MetricsPage,
 });
 

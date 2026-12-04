@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { useOnlineStatus } from "@/hooks/use-online-status";
+import { assertOnline, RightsError, mutationErrorMessage } from "@/lib/mutation-errors";
 import { logEvent } from "@/lib/events";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -41,14 +43,13 @@ function validate(d: Draft): Errs {
   else if (d.launch_date !== d.orig_date && d.launch_date < todayISO()) e.date = "Срок не может быть в прошлом";
   return e;
 }
-const NO_RIGHTS = "Недостаточно прав для этого действия";
-class RightsError extends Error {}
-const isRights = (e: unknown) => e instanceof RightsError || (typeof e === "object" && e !== null && (e as { code?: string }).code === "42501");
-const errMsg = (e: unknown) => isRights(e) ? NO_RIGHTS : "Не удалось сохранить, попробуйте ещё раз";
+const errMsg = mutationErrorMessage;
 const fmt = (d: string) => { const [y = 0, m = 1, day = 1] = d.split("-").map(Number); return `${day} ${MONTHS[m - 1]}${y === new Date().getFullYear() ? "" : ` ${y}`}`; };
 
 function Index() {
   const qc = useQueryClient();
+  const online = useOnlineStatus();
+  const [editRevision, setEditRevision] = useState<Record<string, number>>({});
   const [draft, setDraft] = useState<Draft | null>(null);
   const [errs, setErrs] = useState<Errs>({});
   const letters = useQuery({
@@ -106,13 +107,15 @@ function Index() {
   const statuses = (weightsQ.data ?? []).map((w) => w.status);
   const save = useMutation({
     mutationFn: async (d: Draft) => {
+      assertOnline();
       const row: { status: string; assignee_id?: string | null; suggested_assignee_id?: string | null; project_id: string; subject: string; launch_date: string | null; comment: string; vlast_rf: boolean | null; is_demo?: boolean } = { status: d.status, project_id: d.project_id, subject: d.subject.trim(), launch_date: d.launch_date || null, comment: d.comment.trim(), vlast_rf: d.vlast === "" ? null : d.vlast === "yes" };
       if (isManager) { row.assignee_id = d.assignee_id || null; row.is_demo = isTester || d.is_demo; }
       if (!d.id) row.suggested_assignee_id = d.suggested_id ?? null;
       const { data: res, error } = d.id ? await supabase.from("letters").update(row).eq("id", d.id).select("id") : await supabase.from("letters").insert(row).select("id");
       if (error) throw error;
-      if (!res?.length) throw new RightsError();
-      return res[0]!.id as string;
+      const saved = res?.[0];
+      if (!saved) throw new RightsError();
+      return saved.id;
     },
     onSuccess: (newId, d) => {
       qc.invalidateQueries({ queryKey: ["letters"] }); setDraft(null);
@@ -123,22 +126,27 @@ function Index() {
   });
   const quick = useMutation({
     mutationFn: async ({ id, patch }: { id: string; patch: { status?: string; comment?: string; vlast_rf?: boolean | null; assignee_id?: string | null }; from_id?: string | null; is_demo?: boolean }) => {
+      assertOnline();
       const { data: res, error } = await supabase.from("letters").update(patch).eq("id", id).select("id");
       if (error) throw error;
       if (!res?.length) throw new RightsError();
     },
     onSuccess: (_r, v) => { if ("assignee_id" in v.patch) logEvent("assignee_changed", { letter_id: v.id, is_demo: v.is_demo ?? false, payload: { from_id: v.from_id ?? null, to_id: v.patch.assignee_id ?? null } }); if (v.patch.status) toast.success(`Статус изменён на «${v.patch.status}»`); },
-    onError: (e) => toast.error(errMsg(e)),
+    onError: (e, v) => {
+      setEditRevision((old) => ({ ...old, [v.id]: (old[v.id] ?? 0) + 1 }));
+      toast.error(mutationErrorMessage(e, "inline"));
+    },
     onSettled: () => { qc.invalidateQueries({ queryKey: ["letters"] }); qc.invalidateQueries({ queryKey: ["status-history"] }); },
   });
   const remove = useMutation({
     mutationFn: async (id: string) => {
+      assertOnline();
       const { data: res, error } = await supabase.from("letters").delete().eq("id", id).select("id");
       if (error) throw error;
       if (!res?.length) throw new RightsError();
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["letters"] }); setDraft(null); setConfirmDel(false); toast.success("Письмо удалено"); },
-    onError: (e) => { setConfirmDel(false); toast.error(isRights(e) ? NO_RIGHTS : "Не удалось удалить"); },
+    onError: (e) => { setConfirmDel(false); toast.error(mutationErrorMessage(e, "delete")); },
   });
   const data = letters.data ?? [];
   const [fProject, setFProject] = useState("");
@@ -167,7 +175,7 @@ function Index() {
     <main className="mx-auto max-w-6xl px-4 py-10">
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold text-foreground">Задачи</h1>
-        {isManager && <Button disabled={roleLoading} onClick={() => { save.reset(); setErrs({}); logEvent("letter_form_opened"); setDraft({ opened_at: Date.now(), status: "Проект", assignee_id: "", project_id: "", subject: "", launch_date: "", comment: "", vlast: "", is_demo: isTester }); }}>Новое письмо</Button>}
+        {isManager && <Button disabled={!online || roleLoading} onClick={() => { save.reset(); setErrs({}); logEvent("letter_form_opened"); setDraft({ opened_at: Date.now(), status: "Проект", assignee_id: "", project_id: "", subject: "", launch_date: "", comment: "", vlast: "", is_demo: isTester }); }}>Новое письмо</Button>}
       </div>
       <div className="mt-6 flex flex-wrap items-center gap-2">
         <select aria-label="Фильтр по проекту" value={fProject} onChange={(e) => setFProject(e.target.value)} className={sel}>
@@ -196,7 +204,7 @@ function Index() {
       </div>
             <div className="mt-3 rounded-lg border border-border bg-card">
         {letters.isLoading ? <p className="p-8 text-center text-muted-foreground">Загрузка…</p>
-          : letters.error ? <p className="p-8 text-center text-destructive">Не удалось загрузить письма</p>
+          : letters.error && !letters.data ? <p className="p-8 text-center text-destructive">Не удалось загрузить письма</p>
           : data.length === 0 ? <p className="p-12 text-center text-muted-foreground">Писем пока нет</p>
           : (
           <div className="overflow-x-auto">
@@ -206,23 +214,23 @@ function Index() {
             </thead>
             <tbody>
               {shown.length === 0 ? <tr><td colSpan={8} className="p-8 text-center text-muted-foreground">Нет писем по выбранным фильтрам</td></tr> : shown.map((l) => { const mine = isManager || (!!myEmpId && l.assignee_id === myEmpId); return (
-                <tr key={l.id} className="border-t border-border align-middle">
+                <tr key={`${l.id}:${editRevision[l.id] ?? 0}`} className="border-t border-border align-middle">
                   <td className="px-3 py-2">{l.projects ? <span title={l.projects.name} className="rounded-sm border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] font-medium uppercase tracking-wide text-foreground">{l.projects.short_name || l.projects.name}</span> : "—"}</td>
                   <td className="px-3 py-2 font-medium text-foreground">{l.subject}{l.is_demo && <span className="ml-2 rounded-sm border border-border bg-muted px-1.5 py-0.5 align-middle text-[11px] font-medium text-muted-foreground">учебная</span>}</td>
                   <td className="px-3 py-2">{!mine ? <StatusBadge status={l.status} className="rounded-full px-3" /> : (
-                    <select aria-label={`Статус письма «${l.subject}»`} value={l.status} onChange={(e) => quick.mutate({ id: l.id, patch: { status: e.target.value } })} className="h-6 w-fit max-w-full cursor-pointer appearance-none rounded-full border-0 px-3 text-xs font-medium focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring" style={{ background: STATUS_COLORS[l.status] ?? "#e6e6e6", color: statusTextColor(STATUS_COLORS[l.status] ?? "#e6e6e6") }}>
+                    <select disabled={!online || quick.isPending} aria-label={`Статус письма «${l.subject}»`} value={l.status} onChange={(e) => quick.mutate({ id: l.id, patch: { status: e.target.value } })} className="h-6 w-fit max-w-full cursor-pointer appearance-none rounded-full border-0 px-3 text-xs font-medium focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring" style={{ background: STATUS_COLORS[l.status] ?? "#e6e6e6", color: statusTextColor(STATUS_COLORS[l.status] ?? "#e6e6e6") }}>
                       {statuses.map((s) => <option key={s} value={s} style={{ background: "#fff", color: "#1f1f1f" }}>{s}</option>)}
                     </select>)}
                   </td>
                   <td className="px-3 py-2">{isManager ? (
-                    <select aria-label={`Исполнитель письма «${l.subject}»`} value={l.assignee_id ?? ""} onChange={(e) => quick.mutate({ id: l.id, from_id: l.assignee_id, is_demo: l.is_demo, patch: { assignee_id: e.target.value || null } })} className="h-8 w-40 min-w-0 cursor-pointer rounded-md border border-transparent bg-transparent px-1.5 text-sm hover:border-input focus:border-input focus:outline-hidden">
+                    <select disabled={!online || quick.isPending} aria-label={`Исполнитель письма «${l.subject}»`} value={l.assignee_id ?? ""} onChange={(e) => quick.mutate({ id: l.id, from_id: l.assignee_id, is_demo: l.is_demo, patch: { assignee_id: e.target.value || null } })} className="h-8 w-40 min-w-0 cursor-pointer rounded-md border border-transparent bg-transparent px-1.5 text-sm hover:border-input focus:border-input focus:outline-hidden">
                       <option value="">Не назначен</option>
                       {(staff.data?.employees ?? []).map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
                     </select>
                   ) : l.employees?.name ?? <span className="text-muted-foreground">Не назначен</span>}</td>
                   <td className="whitespace-nowrap px-3 py-2 tabular-nums">{l.launch_date ? fmt(l.launch_date) : <span className="text-muted-foreground">—</span>}</td>
-                  <td className="px-3 py-2">{!isManager ? <span className={l.vlast_rf == null ? "text-muted-foreground" : ""}>{l.vlast_rf == null ? "—" : l.vlast_rf ? "Да" : "Нет"}</span> : <select aria-label={`Власть РФ для письма «${l.subject}»`} value={l.vlast_rf == null ? "" : l.vlast_rf ? "yes" : "no"} onChange={(e) => quick.mutate({ id: l.id, patch: { vlast_rf: e.target.value === "" ? null : e.target.value === "yes" } })} className="h-8 w-20 cursor-pointer rounded-md border border-transparent bg-transparent px-1.5 text-sm hover:border-input focus:border-input focus:outline-hidden"><option value="">—</option><option value="yes">Да</option><option value="no">Нет</option></select>}</td>
-                  <td className="px-3 py-2">{!mine ? <div className="w-56 whitespace-pre-wrap px-1.5 text-sm text-muted-foreground">{l.comment}</div> : <textarea aria-label={`Комментарий к письму «${l.subject}»`} key={l.comment} defaultValue={l.comment} rows={Math.max(1, l.comment.split("\n").length)} placeholder="Добавить…" onBlur={(e) => { const v = e.target.value.trim(); if (v !== l.comment) quick.mutate({ id: l.id, patch: { comment: v } }); }} className="w-56 resize-y rounded border border-transparent bg-transparent px-1.5 py-1 text-sm text-muted-foreground hover:border-input focus:border-input focus:bg-background focus:text-foreground focus:outline-hidden" />}</td>
+                  <td className="px-3 py-2">{!isManager ? <span className={l.vlast_rf == null ? "text-muted-foreground" : ""}>{l.vlast_rf == null ? "—" : l.vlast_rf ? "Да" : "Нет"}</span> : <select disabled={!online || quick.isPending} aria-label={`Власть РФ для письма «${l.subject}»`} value={l.vlast_rf == null ? "" : l.vlast_rf ? "yes" : "no"} onChange={(e) => quick.mutate({ id: l.id, patch: { vlast_rf: e.target.value === "" ? null : e.target.value === "yes" } })} className="h-8 w-20 cursor-pointer rounded-md border border-transparent bg-transparent px-1.5 text-sm hover:border-input focus:border-input focus:outline-hidden"><option value="">—</option><option value="yes">Да</option><option value="no">Нет</option></select>}</td>
+                  <td className="px-3 py-2">{!mine ? <div className="w-56 whitespace-pre-wrap px-1.5 text-sm text-muted-foreground">{l.comment}</div> : <textarea disabled={!online || quick.isPending} aria-label={`Комментарий к письму «${l.subject}»`} key={l.comment} defaultValue={l.comment} rows={Math.max(1, l.comment.split("\n").length)} placeholder="Добавить…" onBlur={(e) => { const v = e.target.value.trim(); if (v !== l.comment) quick.mutate({ id: l.id, patch: { comment: v } }); }} className="w-56 resize-y rounded border border-transparent bg-transparent px-1.5 py-1 text-sm text-muted-foreground hover:border-input focus:border-input focus:bg-background focus:text-foreground focus:outline-hidden" />}</td>
                   <td className="px-3 py-2 text-right">{isManager && <Button variant="outline" size="sm" onClick={() => { save.reset(); remove.reset(); setErrs({}); setDraft({ id: l.id, orig_date: l.launch_date ?? "", status: l.status, assignee_id: l.assignee_id ?? "", project_id: l.project_id ?? "", subject: l.subject, launch_date: l.launch_date ?? "", comment: l.comment, vlast: l.vlast_rf == null ? "" : l.vlast_rf ? "yes" : "no", is_demo: l.is_demo }); }}>Изменить</Button>}</td>
                 </tr>
               ); })}
@@ -235,7 +243,7 @@ function Index() {
         <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle>{draft?.id ? "Изменить письмо" : "Новое письмо"}</DialogTitle></DialogHeader>
           {draft && (
-            <form id="letter-form" className="grid min-w-0 gap-4" noValidate onSubmit={(ev) => { ev.preventDefault(); if (save.isPending || (!draft.id && (assignFail || assignLoading))) return; const e = validate(draft); setErrs(e); if (Object.keys(e).length === 0) save.mutate({ ...draft, assignee_id: chosen, suggested_id: pick?.suggested?.id ?? null }); }}>
+            <form id="letter-form" className="grid min-w-0 gap-4" noValidate onSubmit={(ev) => { ev.preventDefault(); if (!online || save.isPending || (!draft.id && (assignFail || assignLoading))) return; const e = validate(draft); setErrs(e); if (Object.keys(e).length === 0) save.mutate({ ...draft, assignee_id: chosen, suggested_id: pick?.suggested?.id ?? null }); }}>
               <div className="grid gap-2">
                 <Label htmlFor="letter-project">Проект</Label>
                 <select id="letter-project" required value={draft.project_id} aria-invalid={!!errs.project} onChange={(e) => { setDraft({ ...draft, project_id: e.target.value }); setErrs({ ...errs, project: undefined }); }} className={`${errs.project ? bad : ""} h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs`}>
@@ -284,13 +292,13 @@ function Index() {
                 </section>
               )}
               {draft.id && <StatusHistory letterId={draft.id} />}
-              {save.isError && <p className="text-sm text-destructive">{errMsg(save.error)}</p>}
+              {(save.isError || !online) && <p className="text-sm text-destructive">{errMsg(save.error)}</p>}
             </form>
           )}
           <DialogFooter className="gap-2">
-            {draft?.id && isManager && <Button type="button" variant="destructive" className="sm:mr-auto" disabled={remove.isPending} onClick={() => setConfirmDel(true)}>Удалить</Button>}
+            {draft?.id && isManager && <Button type="button" variant="destructive" className="sm:mr-auto" disabled={!online || remove.isPending} onClick={() => setConfirmDel(true)}>Удалить</Button>}
             
-            <Button type="submit" form="letter-form" disabled={save.isPending || roleLoading || (!draft?.id && (assignFail || assignLoading))}>{save.isPending ? "Сохраняем…" : isManager && chosen ? "Назначить" : "Сохранить"}</Button></DialogFooter>
+            <Button type="submit" form="letter-form" disabled={!online || save.isPending || roleLoading || (!draft?.id && (assignFail || assignLoading))}>{save.isPending ? "Сохраняем…" : isManager && chosen ? "Назначить" : "Сохранить"}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
       <AlertDialog open={confirmDel} onOpenChange={setConfirmDel}>
@@ -301,7 +309,7 @@ function Index() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Отмена</AlertDialogCancel>
-            <AlertDialogAction disabled={remove.isPending} className="bg-destructive text-white hover:bg-destructive/90" onClick={(e) => { e.preventDefault(); if (draft?.id) remove.mutate(draft.id); }}>Удалить</AlertDialogAction>
+            <AlertDialogAction disabled={!online || remove.isPending} className="bg-destructive text-white hover:bg-destructive/90" onClick={(e) => { e.preventDefault(); if (draft?.id) remove.mutate(draft.id); }}>Удалить</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
