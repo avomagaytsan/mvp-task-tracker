@@ -183,7 +183,7 @@ function Index() {
           <option value="">Все статусы</option>
           {statuses.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
-        <Button variant="outline" aria-pressed={showLaunched} onClick={() => setShowLaunched((v) => !v)} className={`h-9 shrink-0 px-3 shadow-xs ${showLaunched ? "border-stamp bg-stamp text-stamp-foreground hover:bg-stamp/90 hover:text-stamp-foreground" : "border-stamp/30 bg-stamp/10 text-stamp hover:bg-stamp/15 hover:text-stamp"}`}>
+        <Button variant="outline" aria-pressed={showLaunched} onClick={() => setShowLaunched((v) => !v)} className={`h-9 shrink-0 px-3 shadow-xs ${showLaunched ? "border-launched bg-launched text-launched-foreground hover:bg-launched/90 hover:text-launched-foreground" : "border-launched/30 bg-launched/10 text-launched hover:bg-launched/15 hover:text-launched"}`}>
           {showLaunched ? "Запущенные показаны" : "Показать запущенные письма"}
         </Button>
         <Button variant="outline" aria-pressed={hideDemo} onClick={() => { setHideDemo((v) => !v); setOnlyDemo(false); }} className={`h-9 shrink-0 px-3 shadow-xs ${hideDemo ? "bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground" : ""}`}>
