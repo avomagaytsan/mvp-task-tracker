@@ -1,0 +1,12 @@
+ALTER TABLE public.digests ADD COLUMN message_chunks text[] NOT NULL DEFAULT '{}', ADD COLUMN telegram_update_id bigint;
+CREATE UNIQUE INDEX digests_telegram_update_unique ON public.digests(telegram_update_id) WHERE telegram_update_id IS NOT NULL;
+CREATE TABLE public.telegram_updates (update_id bigint PRIMARY KEY, completed boolean NOT NULL DEFAULT false, processing_until timestamptz NOT NULL DEFAULT now()+interval '10 minutes', created_at timestamptz NOT NULL DEFAULT now());
+GRANT ALL ON public.telegram_updates TO service_role;
+ALTER TABLE public.telegram_updates ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Service manages Telegram updates" ON public.telegram_updates FOR ALL TO service_role USING(true) WITH CHECK(true);
+CREATE OR REPLACE FUNCTION public.claim_telegram_update(_id bigint) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ BEGIN INSERT INTO public.telegram_updates(update_id) VALUES(_id) ON CONFLICT(update_id) DO UPDATE SET processing_until=now()+interval '10 minutes' WHERE NOT telegram_updates.completed AND telegram_updates.processing_until<now(); RETURN FOUND; END $$;
+REVOKE ALL ON FUNCTION public.claim_telegram_update(bigint) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.claim_telegram_update(bigint) TO service_role;
+CREATE OR REPLACE FUNCTION public.ensure_daily_digest(_profile uuid,_date date) RETURNS SETOF public.digests LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ BEGIN INSERT INTO public.digests(kind,report_date,profile_id) VALUES('daily',_date,_profile) ON CONFLICT(report_date,profile_id) WHERE kind='daily' DO NOTHING; RETURN QUERY SELECT * FROM public.digests WHERE profile_id=_profile AND report_date=_date AND kind='daily'; END $$;
+REVOKE ALL ON FUNCTION public.ensure_daily_digest(uuid,date) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.ensure_daily_digest(uuid,date) TO service_role;

@@ -14,6 +14,69 @@ export type Database = {
   }
   public: {
     Tables: {
+      digests: {
+        Row: {
+          attempts: number
+          error: string | null
+          id: string
+          kind: string
+          lease_owner: string | null
+          message_chunks: string[]
+          processing_until: string | null
+          profile_id: string
+          report_date: string
+          report_text: string
+          requested_at: string
+          sent_at: string | null
+          status: string
+          telegram_message_ids: number[]
+          telegram_update_id: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          error?: string | null
+          id?: string
+          kind: string
+          lease_owner?: string | null
+          message_chunks?: string[]
+          processing_until?: string | null
+          profile_id: string
+          report_date: string
+          report_text?: string
+          requested_at?: string
+          sent_at?: string | null
+          status?: string
+          telegram_message_ids?: number[]
+          telegram_update_id?: number | null
+        }
+        Update: {
+          attempts?: number
+          error?: string | null
+          id?: string
+          kind?: string
+          lease_owner?: string | null
+          message_chunks?: string[]
+          processing_until?: string | null
+          profile_id?: string
+          report_date?: string
+          report_text?: string
+          requested_at?: string
+          sent_at?: string | null
+          status?: string
+          telegram_message_ids?: number[]
+          telegram_update_id?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "digests_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       employees: {
         Row: {
           created_at: string
@@ -235,6 +298,7 @@ export type Database = {
           email: string
           employee_id: string | null
           id: string
+          telegram_chat_id: number | null
           updated_at: string
         }
         ComputedFields: never
@@ -243,6 +307,7 @@ export type Database = {
           email?: string
           employee_id?: string | null
           id: string
+          telegram_chat_id?: number | null
           updated_at?: string
         }
         Update: {
@@ -250,6 +315,7 @@ export type Database = {
           email?: string
           employee_id?: string | null
           id?: string
+          telegram_chat_id?: number | null
           updated_at?: string
         }
         Relationships: [
@@ -328,6 +394,58 @@ export type Database = {
           status?: string
           updated_at?: string
           weight?: number
+        }
+        Relationships: []
+      }
+      telegram_link_codes: {
+        Row: {
+          code_hash: string
+          created_at: string
+          expires_at: string
+          profile_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          code_hash: string
+          created_at?: string
+          expires_at: string
+          profile_id: string
+        }
+        Update: {
+          code_hash?: string
+          created_at?: string
+          expires_at?: string
+          profile_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "telegram_link_codes_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      telegram_updates: {
+        Row: {
+          completed: boolean
+          created_at: string
+          processing_until: string
+          update_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          completed?: boolean
+          created_at?: string
+          processing_until?: string
+          update_id: number
+        }
+        Update: {
+          completed?: boolean
+          created_at?: string
+          processing_until?: string
+          update_id?: number
         }
         Relationships: []
       }
@@ -469,7 +587,63 @@ export type Database = {
       }
     }
     Functions: {
-      [_ in never]: never
+      claim_digest: {
+        Args: { _id: string }
+        Returns: {
+          attempts: number
+          error: string | null
+          id: string
+          kind: string
+          lease_owner: string | null
+          message_chunks: string[]
+          processing_until: string | null
+          profile_id: string
+          report_date: string
+          report_text: string
+          requested_at: string
+          sent_at: string | null
+          status: string
+          telegram_message_ids: number[]
+          telegram_update_id: number | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "digests"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      claim_telegram_update: { Args: { _id: number }; Returns: boolean }
+      consume_telegram_link: {
+        Args: { _chat_id: number; _hash: string }
+        Returns: string
+      }
+      ensure_daily_digest: {
+        Args: { _date: string; _profile: string }
+        Returns: {
+          attempts: number
+          error: string | null
+          id: string
+          kind: string
+          lease_owner: string | null
+          message_chunks: string[]
+          processing_until: string | null
+          profile_id: string
+          report_date: string
+          report_text: string
+          requested_at: string
+          sent_at: string | null
+          status: string
+          telegram_message_ids: number[]
+          telegram_update_id: number | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "digests"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
     }
     Enums: {
       app_role: "manager" | "employee" | "none" | "tester"

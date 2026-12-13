@@ -1,0 +1,85 @@
+export type ReportLetter = { id: string; project_id: string | null; subject: string; status: string; launch_date: string | null; is_demo: boolean };
+export type ReportProject = { id: string; name: string };
+export type StatusChange = { letter_id: string; to_status: string; changed_at: string; is_initial: boolean };
+export const TELEGRAM_LIMIT = 4096;
+export function escapeHtml(text: string): string {
+  return text.replace(/[\r\n]+/g, ' ').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function dateLabel(date: string | null): string {
+  if (!date) return 'дата не указана';
+  const [year, month, day] = date.slice(0, 10).split('-');
+  return year && month && day ? `${day}.${month}` : 'дата не указана';
+}
+export function reportDate(now: Date): string {
+  const parts = new Intl.DateTimeFormat('en', { timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
+  const value = (type: string) => parts.find(p => p.type === type)?.value ?? '';
+  return `${value('year')}-${value('month')}-${value('day')}`;
+}
+function sortDate(a: string | null, b: string | null): number { return (a ?? '9999').localeCompare(b ?? '9999'); }
+export function buildReport(projects: ReportProject[], letters: ReportLetter[], history: StatusChange[], day: string) {
+  const actualDates = new Map<string, string>();
+  for (const change of history) {
+    if (change.is_initial || change.to_status !== 'Запущено') continue;
+    const previous = actualDates.get(change.letter_id);
+    if (!previous || change.changed_at > previous) actualDates.set(change.letter_id, change.changed_at);
+  }
+  const real = letters.filter(l => !l.is_demo);
+  const blocks: string[] = [];
+  for (const project of [...projects].sort((a, b) => a.name.localeCompare(b.name, 'ru'))) {
+    const group = real.filter(l => l.project_id === project.id);
+    const work = group.filter(l => l.status !== 'Запущено' && l.status !== 'На стопе')
+      .sort((a, b) => sortDate(a.launch_date, b.launch_date) || a.subject.localeCompare(b.subject, 'ru'));
+    if (!work.length) continue;
+    const launchedDate = (l: ReportLetter) => {
+      const actual = actualDates.get(l.id);
+      return actual ? reportDate(new Date(actual)) : l.launch_date;
+    };
+    const launched = group.filter(l => l.status === 'Запущено').sort((a, b) => sortDate(launchedDate(a), launchedDate(b)) || a.subject.localeCompare(b.subject, 'ru'));
+    const lines = [`<b>${escapeHtml(project.name)}</b> — запущено ${launched.length} писем, в работе ${work.length}.`];
+    if (launched.length) lines.push('Запущено:', ...launched.map((l, i) => `${i + 1}. ${escapeHtml(l.subject)} (${dateLabel(launchedDate(l))})`));
+    lines.push('В работе:', ...work.map((l, i) => `${i + 1}. «${escapeHtml(l.subject)}» (${escapeHtml(l.status)}, ${l.launch_date ? `дата запуска ${dateLabel(l.launch_date)}` : 'дата не указана'})`));
+    blocks.push(lines.join('\n'));
+  }
+  const header = `Рассылки на ${day.split('-').reverse().join('.')}`;
+  return { header, blocks, text: [header, ...(blocks.length ? blocks : ['Нет писем в работе.'])].join('\n\n') };
+}
+export function splitReport(header: string, blocks: string[]): string[] {
+  const chunks: string[] = [];
+  let chunk = header;
+  for (const block of blocks.length ? blocks : ['Нет писем в работе.']) {
+    const parts = splitProject(block);
+    for (const part of parts) {
+      if (chunk.length + part.length + 2 > TELEGRAM_LIMIT) { chunks.push(chunk); chunk = part; }
+      else chunk += `\n\n${part}`;
+    }
+  }
+  if (chunk) chunks.push(chunk);
+  return chunks;
+}
+
+function splitProject(block: string): string[] {
+  if (block.length <= TELEGRAM_LIMIT) return [block];
+  const [heading, ...lines] = block.split('\n');
+  if (!heading || heading.length > 2000) throw new Error('Название проекта слишком длинное для Telegram');
+  const parts: string[] = [];
+  let current = heading;
+  let section = '';
+  const next = () => {
+    parts.push(current);
+    current = `${heading}\n(продолжение)${section ? `\n${section}` : ''}`;
+  };
+  for (const line of lines) {
+    if (line === 'Запущено:' || line === 'В работе:') section = line;
+    if (current.length + line.length + 1 <= TELEGRAM_LIMIT) { current += `\n${line}`; continue; }
+    next();
+    // Never split an HTML entity or a Unicode code point in a long subject.
+    const tokens = line.match(/&(?:[a-zA-Z]+|#\d+|#x[0-9a-fA-F]+);|[\s\S]/gu) ?? [];
+    current += '\n';
+    for (const token of tokens) {
+      if (current.length + token.length > TELEGRAM_LIMIT) next();
+      current += token;
+    }
+  }
+  parts.push(current);
+  return parts;
+}

@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useIsManager, type AppRole } from "@/hooks/use-is-manager";
+import { TelegramConnection } from "@/components/telegram-connection";
 
 export const Route = createFileRoute("/access")({
   head: () => ({ meta: [{ title: "Доступ · Трекер рассылок" }, { name: "description", content: "Роли пользователей" }, { property: "og:title", content: "Доступ · Трекер рассылок" }, { property: "og:description", content: "Роли пользователей" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -23,7 +24,7 @@ function AccessPage() {
     enabled: isManager,
     queryFn: async () => {
       const [p, r, e, u] = await Promise.all([
-        supabase.from("profiles").select("id, email, employee_id").order("email"),
+        supabase.from("profiles").select("id, email, employee_id, telegram_chat_id").order("email"),
         supabase.from("user_roles").select("user_id, role"),
         supabase.from("employees").select("id, name").order("name"),
         supabase.auth.getUser(),
@@ -68,7 +69,7 @@ function AccessPage() {
       <div className="mt-6 overflow-x-auto rounded-lg border border-border bg-card">
         {isLoading || !data ? <p className="p-8 text-center text-muted-foreground">Загрузка…</p> : (
           <table className="w-full text-sm">
-            <thead><tr className="border-b border-border text-left text-muted-foreground"><th className="p-3 font-medium">Почта</th><th className="p-3 font-medium">Роль</th><th className="p-3 font-medium">Сотрудник</th></tr></thead>
+            <thead><tr className="border-b border-border text-left text-muted-foreground"><th className="p-3 font-medium">Почта</th><th className="p-3 font-medium">Роль</th><th className="p-3 font-medium">Сотрудник</th><th className="p-3 font-medium">Telegram</th></tr></thead>
             <tbody>
               {data.users.map((u) => (
                 <tr key={u.id} className="border-b border-border last:border-0">
@@ -86,6 +87,9 @@ function AccessPage() {
                       <option value="">Не выбран</option>
                       {data.employees.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
                     </select>
+                  </td>
+                  <td className="p-3">
+                    {u.role !== "manager" ? "—" : u.id === data.me ? <TelegramConnection /> : <span className="text-muted-foreground">{u.telegram_chat_id !== null ? "Подключён" : "Не подключён"}</span>}
                   </td>
                 </tr>
               ))}

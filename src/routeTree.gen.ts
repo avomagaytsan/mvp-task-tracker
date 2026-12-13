@@ -14,7 +14,10 @@ import { Route as AccessRouteImport } from './routes/access'
 import { Route as EmployeesRouteImport } from './routes/employees'
 import { Route as MetricsRouteImport } from './routes/metrics'
 import { Route as ProjectsRouteImport } from './routes/projects'
+import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as ApiPublicTelegramDailyRouteImport } from './routes/api/public/telegram/daily'
+import { Route as ApiPublicTelegramWebhookRouteImport } from './routes/api/public/telegram/webhook'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -41,11 +44,27 @@ const ProjectsRoute = ProjectsRouteImport.update({
   path: '/projects',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ReportsRoute = ReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsRoute = SettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicTelegramDailyRoute = ApiPublicTelegramDailyRouteImport.update({
+  id: '/api/public/telegram/daily',
+  path: '/api/public/telegram/daily',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicTelegramWebhookRoute =
+  ApiPublicTelegramWebhookRouteImport.update({
+    id: '/api/public/telegram/webhook',
+    path: '/api/public/telegram/webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -53,7 +72,10 @@ export interface FileRoutesByFullPath {
   '/employees': typeof EmployeesRoute
   '/metrics': typeof MetricsRoute
   '/projects': typeof ProjectsRoute
+  '/reports': typeof ReportsRoute
   '/settings': typeof SettingsRoute
+  '/api/public/telegram/daily': typeof ApiPublicTelegramDailyRoute
+  '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -61,7 +83,10 @@ export interface FileRoutesByTo {
   '/employees': typeof EmployeesRoute
   '/metrics': typeof MetricsRoute
   '/projects': typeof ProjectsRoute
+  '/reports': typeof ReportsRoute
   '/settings': typeof SettingsRoute
+  '/api/public/telegram/daily': typeof ApiPublicTelegramDailyRoute
+  '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -70,14 +95,34 @@ export interface FileRoutesById {
   '/employees': typeof EmployeesRoute
   '/metrics': typeof MetricsRoute
   '/projects': typeof ProjectsRoute
+  '/reports': typeof ReportsRoute
   '/settings': typeof SettingsRoute
+  '/api/public/telegram/daily': typeof ApiPublicTelegramDailyRoute
+  '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/access' | '/employees' | '/metrics' | '/projects' | '/settings'
+    | '/'
+    | '/access'
+    | '/employees'
+    | '/metrics'
+    | '/projects'
+    | '/reports'
+    | '/settings'
+    | '/api/public/telegram/daily'
+    | '/api/public/telegram/webhook'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/access' | '/employees' | '/metrics' | '/projects' | '/settings'
+  to:
+    | '/'
+    | '/access'
+    | '/employees'
+    | '/metrics'
+    | '/projects'
+    | '/reports'
+    | '/settings'
+    | '/api/public/telegram/daily'
+    | '/api/public/telegram/webhook'
   id:
     | '__root__'
     | '/'
@@ -85,7 +130,10 @@ export interface FileRouteTypes {
     | '/employees'
     | '/metrics'
     | '/projects'
+    | '/reports'
     | '/settings'
+    | '/api/public/telegram/daily'
+    | '/api/public/telegram/webhook'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -94,7 +142,10 @@ export interface RootRouteChildren {
   EmployeesRoute: typeof EmployeesRoute
   MetricsRoute: typeof MetricsRoute
   ProjectsRoute: typeof ProjectsRoute
+  ReportsRoute: typeof ReportsRoute
   SettingsRoute: typeof SettingsRoute
+  ApiPublicTelegramDailyRoute: typeof ApiPublicTelegramDailyRoute
+  ApiPublicTelegramWebhookRoute: typeof ApiPublicTelegramWebhookRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -134,11 +185,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProjectsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/reports': {
+      id: '/reports'
+      path: '/reports'
+      fullPath: '/reports'
+      preLoaderRoute: typeof ReportsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings': {
       id: '/settings'
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/telegram/daily': {
+      id: '/api/public/telegram/daily'
+      path: '/api/public/telegram/daily'
+      fullPath: '/api/public/telegram/daily'
+      preLoaderRoute: typeof ApiPublicTelegramDailyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/telegram/webhook': {
+      id: '/api/public/telegram/webhook'
+      path: '/api/public/telegram/webhook'
+      fullPath: '/api/public/telegram/webhook'
+      preLoaderRoute: typeof ApiPublicTelegramWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -150,7 +222,10 @@ const rootRouteChildren: RootRouteChildren = {
   EmployeesRoute: EmployeesRoute,
   MetricsRoute: MetricsRoute,
   ProjectsRoute: ProjectsRoute,
+  ReportsRoute: ReportsRoute,
   SettingsRoute: SettingsRoute,
+  ApiPublicTelegramDailyRoute: ApiPublicTelegramDailyRoute,
+  ApiPublicTelegramWebhookRoute: ApiPublicTelegramWebhookRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,0 +1,4 @@
+ALTER TABLE public.digests ADD COLUMN lease_owner uuid;
+CREATE OR REPLACE FUNCTION public.claim_digest(_id uuid) RETURNS SETOF public.digests LANGUAGE sql SECURITY DEFINER SET search_path=public AS $$ UPDATE public.digests SET status='pending', error=NULL, attempts=attempts+1, processing_until=now()+interval '10 minutes', lease_owner=gen_random_uuid() WHERE id=_id AND status<>'sent' AND (processing_until IS NULL OR processing_until<now()) RETURNING * $$;
+REVOKE ALL ON FUNCTION public.claim_digest(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.claim_digest(uuid) TO service_role;
