@@ -59,11 +59,11 @@ describe('Telegram reports', () => {
   });
   it('separates headings, sections and projects with blank lines', () => {
     const r = buildReport(projects, [letter('done', { status: 'Запущено' }), letter('active'), letter('other', { project_id: 'b' })], [], '2026-12-14');
-    expect(r.text).toBe('Рассылки на 14.12.2026\n\n<b>Альфа</b> — запущено 1 писем, в работе 1.\n\nЗа последние 7 дней запущено:\n\n"done"\n\nВ работе:\n\n«active» (Проект)\n\n<b>Бета</b> — запущено 0 писем, в работе 1.\n\nВ работе:\n\n«other» (Проект)\n\nВсего запущено за последние 7 дней 1 писем, в работе 2 писем');
+    expect(r.text).toBe('Рассылки на 14.12.2026\n\n<b>Альфа</b> (3 марта 2027) — запущено 1 писем, в работе 1.\n\nЗа последние 7 дней запущено:\n\n"done"\n\nВ работе:\n\n«active» (Проект)\n\n<b>Бета</b> (1 апреля 2027) — запущено 0 писем, в работе 1.\n\nВ работе:\n\n«other» (Проект)\n\nВсего запущено за последние 7 дней 1 писем, в работе 2 писем');
   });
   it('keeps subjects on consecutive lines in both sections, including delivered chunks', () => {
     const r = buildReport(projects, [letter('done1', { status: 'Запущено' }), letter('done2', { status: 'Запущено' }), letter('active1'), letter('active2')], [], '2026-12-14');
-    const expected = 'Рассылки на 14.12.2026\n\n<b>Альфа</b> — запущено 2 писем, в работе 2.\n\nЗа последние 7 дней запущено:\n\n"done1"\n"done2"\n\nВ работе:\n\n«active1» (Проект)\n«active2» (Проект)\n\nВсего запущено за последние 7 дней 2 писем, в работе 2 писем';
+    const expected = 'Рассылки на 14.12.2026\n\n<b>Альфа</b> (3 марта 2027) — запущено 2 писем, в работе 2.\n\nЗа последние 7 дней запущено:\n\n"done1"\n"done2"\n\nВ работе:\n\n«active1» (Проект)\n«active2» (Проект)\n\nВсего запущено за последние 7 дней 2 писем, в работе 2 писем';
     expect(r.text).toBe(expected);
     expect(splitReport(r.header, r.blocks, r.footer)).toEqual([expected]);
   });
