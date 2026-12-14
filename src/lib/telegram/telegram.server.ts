@@ -92,7 +92,7 @@ export async function sendDigest(id: string): Promise<{ status: 'sent' | 'failed
     let chunks = digest.message_chunks;
     if (!chunks.length) {
       const [projects, letters, history] = await Promise.all([
-        allRows<ReportProject>((a, b) => supabaseAdmin.from('projects').select('id, name, date_from').order('id').range(a, b)),
+        allRows<ReportProject>((a, b) => supabaseAdmin.from('projects').select('id, name, date_from, date_to').order('id').range(a, b)),
         allRows<ReportLetter>((a, b) => supabaseAdmin.from('letters').select('id, project_id, subject, status, launch_date, is_demo').eq('is_demo', false).order('id').range(a, b)),
         allRows<StatusChange>((a, b) => supabaseAdmin.from('letter_status_history').select('letter_id, to_status, changed_at, is_initial').eq('to_status', 'Запущено').eq('is_initial', false).order('id').range(a, b)),
       ]);

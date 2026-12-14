@@ -1,5 +1,16 @@
 export type ReportLetter = { id: string; project_id: string | null; subject: string; status: string; launch_date: string | null; is_demo: boolean };
-export type ReportProject = { id: string; name: string; date_from: string | null };
+export type ReportProject = { id: string; name: string; date_from: string | null; date_to?: string | null };
+const MONTHS = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+// Event dates in parentheses: «15 декабря 2026», «3–5 марта 2027», «30 мая – 2 июня 2027».
+export function projectDates(from: string | null, to: string | null = null): string {
+  if (!from) return '';
+  const [y1, m1, d1] = from.split('-').map(Number);
+  if (!to || to === from) return `${d1} ${MONTHS[m1 - 1]} ${y1}`;
+  const [y2, m2, d2] = to.split('-').map(Number);
+  if (y1 !== y2) return `${d1} ${MONTHS[m1 - 1]} ${y1} – ${d2} ${MONTHS[m2 - 1]} ${y2}`;
+  if (m1 !== m2) return `${d1} ${MONTHS[m1 - 1]} – ${d2} ${MONTHS[m2 - 1]} ${y2}`;
+  return `${d1}–${d2} ${MONTHS[m2 - 1]} ${y2}`;
+}
 export type StatusChange = { letter_id: string; to_status: string; changed_at: string; is_initial: boolean };
 export const TELEGRAM_LIMIT = 4096;
 export function escapeHtml(text: string): string {
@@ -45,7 +56,8 @@ export function buildReport(projects: ReportProject[], letters: ReportLetter[], 
     if (!work.length && !launched.length) continue;
     totalLaunched += launched.length;
     totalWork += work.length;
-    const lines = [`<b>${escapeHtml(project.name)}</b> — запущено ${launched.length} писем, в работе ${work.length}.`];
+    const dates = projectDates(project.date_from, project.date_to ?? null);
+    const lines = [`<b>${escapeHtml(project.name)}</b>${dates ? ` (${dates})` : ''} — запущено ${launched.length} писем, в работе ${work.length}.`];
     if (launched.length) lines.push('За последние 7 дней запущено:', launched.map(l => `"${escapeHtml(l.subject)}"`).join('\n'));
     lines.push('В работе:');
     if (work.length) lines.push(work.map(l => `«${escapeHtml(l.subject)}» (${escapeHtml(l.status)})`).join('\n'));

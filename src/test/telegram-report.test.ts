@@ -84,3 +84,17 @@ describe('Telegram reports', () => {
     expect(chunks.length).toBeGreaterThan(1); expect(chunks[1]).toContain('За последние 7 дней запущено:'); expect(chunks.every(c => c.length <= 4096)).toBe(true);
   });
 });
+
+import { projectDates } from '@/lib/telegram/report';
+describe('project dates', () => {
+  it('formats single day, range and missing date', () => {
+    expect(projectDates('2026-12-15')).toBe('15 декабря 2026');
+    expect(projectDates('2027-03-03', '2027-03-05')).toBe('3–5 марта 2027');
+    expect(projectDates('2027-05-30', '2027-06-02')).toBe('30 мая – 2 июня 2027');
+    expect(projectDates(null)).toBe('');
+  });
+  it('shows dates next to project name', () => {
+    const r = buildReport([{ id: 'p', name: 'Россия-Пакистан', date_from: '2026-12-15', date_to: '2026-12-15' }], [{ id: 'l', project_id: 'p', subject: 'Т', status: 'Проект', launch_date: null, is_demo: false }], [], '2026-12-14');
+    expect(r.text).toContain('<b>Россия-Пакистан</b> (15 декабря 2026) —');
+  });
+});
