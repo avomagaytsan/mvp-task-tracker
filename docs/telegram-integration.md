@@ -15,15 +15,7 @@
    `https://project--6d9c921f-aef8-4ee5-a170-5815a30d9653.lovable.app/api/public/telegram/webhook`.
 3. Руководителю нажать «Подключить Telegram» на странице «Доступ». Кнопка проверяет доступность опубликованного адреса, регистрирует webhook и создаёт ссылку на бота. Код действует 15 минут и используется однократно; в таблице хранится только его хеш. При переподключении доступна новая ссылка.
 4. Открыть ссылку и отправить /start через Telegram. Привязка принимается только в личном чате, для пользователя с ролью manager. Команда /report отправляет отчёт только привязанному руководителю.
-5. Настроить внешний планировщик, например cron-job.org. Требуется один вызов в сутки, ежедневно в 06:00 UTC, то есть 09:00 МСК. Не выбирайте местный часовой пояс компьютера.
-   - Метод: POST.
-   - Адрес: `https://project--6d9c921f-aef8-4ee5-a170-5815a30d9653.lovable.app/api/public/telegram/daily`.
-   - Тело: `{}`.
-   - Заголовок: `x-report-secret`, значение общего секрета TELEGRAM_SCHEDULER_SECRET.
-   - Один и тот же общий секрет должен быть введён защищённой формой в приложении и в заголовке планировщика. Секрет ещё не создан; защищённую форму следует открыть после публикации доступного адреса.
-   - Расписание в формате cron: `0 6 * * *`, часовой пояс UTC.
-
-SQL для HTTP-вызовов pg_cron/pg_net не создавался: этот вариант недоступен для подключённого пользовательского Supabase. Вы выбрали внешний планировщик. Один ежедневный запуск достаточен для заданного времени и не создаёт постоянный опрос базы.
+5. Ежедневная автоматическая отправка отключена по решению владельца: отчёт запрашивается только вручную командой /report в боте.
 
 ## Защита и доставка
 
@@ -340,19 +332,6 @@ export async function sendDigest(id: string): Promise<{ status: 'sent' | 'failed
     return { status: 'failed', error: message };
   }
 }
-export async function sendDaily() {
-  const managers = await allRows<{ user_id: string }>((a, b) => supabaseAdmin.from('user_roles').select('user_id').eq('role', 'manager').order('user_id').range(a, b));
-  let sent = 0, failed = 0;
-  for (const manager of managers) {
-    const { data, error } = await supabaseAdmin.from('profiles').select('telegram_chat_id').eq('id', manager.user_id).maybeSingle();
-    if (error) throw new Error(error.message);
-    if (data?.telegram_chat_id == null) continue;
-    const digest = await createDigest(manager.user_id, 'daily');
-    const result = await sendDigest(digest.id);
-    if (result.status === 'sent') sent++; else if (result.status === 'failed') failed++;
-  }
-  return { sent, failed };
-}
 export const updateSchema = z.object({ update_id: z.number().int().nonnegative(), message: z.object({ text: z.string().max(10000).optional(), chat: z.object({ id: z.number().int().safe(), type: z.string() }) }).optional() });
 export async function handleTelegramUpdate(update: z.infer<typeof updateSchema>) {
   const message = update.message;
@@ -386,7 +365,6 @@ export async function handleTelegramUpdate(update: z.infer<typeof updateSchema>)
     throw e;
   }
 }
-
 ```
 
 ### src/lib/telegram/telegram.functions.ts
@@ -472,22 +450,3 @@ export const Route = createFileRoute('/api/public/telegram/webhook')({ server: {
 
 ```
 
-### src/routes/api/public/telegram/daily.ts
-
-```typescript
-import { createFileRoute } from '@tanstack/react-router';
-export const Route = createFileRoute('/api/public/telegram/daily')({ server: { handlers: {
-  GET: () => new Response('telegram-daily-ready', { headers: { 'Cache-Control': 'no-store' } }),
-  POST: async ({ request }) => {
-    const secret = process.env['TELEGRAM_SCHEDULER_SECRET'];
-    if (!secret) return new Response('Scheduler not configured', { status: 503 });
-    const { secureEqual, sendDaily } = await import('@/lib/telegram/telegram.server');
-    if (!secureEqual(request.headers.get('x-report-secret') ?? '', secret)) return new Response('Unauthorized', { status: 401 });
-    const body = await request.text();
-    if (body.trim() !== '' && body.trim() !== '{}') return new Response('Invalid body', { status: 400 });
-    try { const result = await sendDaily(); return Response.json(result, { status: result.failed ? 502 : 200 }); }
-    catch { return Response.json({ error: 'Daily reports failed' }, { status: 503 }); }
-  },
-} } });
-
-```

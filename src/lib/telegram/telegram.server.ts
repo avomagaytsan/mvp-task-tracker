@@ -119,19 +119,6 @@ export async function sendDigest(id: string): Promise<{ status: 'sent' | 'failed
     return { status: 'failed', error: message };
   }
 }
-export async function sendDaily() {
-  const managers = await allRows<{ user_id: string }>((a, b) => supabaseAdmin.from('user_roles').select('user_id').eq('role', 'manager').order('user_id').range(a, b));
-  let sent = 0, failed = 0;
-  for (const manager of managers) {
-    const { data, error } = await supabaseAdmin.from('profiles').select('telegram_chat_id').eq('id', manager.user_id).maybeSingle();
-    if (error) throw new Error(error.message);
-    if (data?.telegram_chat_id == null) continue;
-    const digest = await createDigest(manager.user_id, 'daily');
-    const result = await sendDigest(digest.id);
-    if (result.status === 'sent') sent++; else if (result.status === 'failed') failed++;
-  }
-  return { sent, failed };
-}
 export const updateSchema = z.object({ update_id: z.number().int().nonnegative(), message: z.object({ text: z.string().max(10000).optional(), chat: z.object({ id: z.number().int().safe(), type: z.string() }) }).optional() });
 export async function handleTelegramUpdate(update: z.infer<typeof updateSchema>) {
   const message = update.message;

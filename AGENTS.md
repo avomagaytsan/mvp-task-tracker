@@ -40,6 +40,7 @@ use the editor.
 - Mutations use networkMode always and retry false, enforced both in the router and on the mounted mutation cache; shared reachability monitoring and a fresh bounded read before each write augment browser online/offline events, and reconnect only invalidates letters — why: retained preview clients and inaccurate navigator.onLine must not queue offline writes.
 - Telegram report formatting stays in a pure tested module; authenticated TanStack functions check the caller's database role before loading privileged helpers, and public bot/scheduler handlers validate their own secrets — why: private reports must not depend on UI-only authorization.
 - Digest claims use renewable, owner-fenced database leases and persist immutable message chunks plus confirmed IDs; retry continues the same record — why: parallel invocations must not overwrite progress or resend confirmed parts.
-- Telegram credentials are server-only runtime bindings, not browser settings; user-managed Supabase HTTP schedules use an external scheduler — why: Supabase function secrets are not automatically available to the app server and this backend does not support managed HTTP cron callbacks.
+- Telegram credentials are server-only runtime bindings, not browser settings — why: Supabase function secrets are not automatically available to the app server.
+- Telegram reports are on demand only (bot /report); no scheduled daily route — why: owner decided against automatic daily sending.
 
 - Telegram weekly launch filtering uses seven Moscow calendar dates including the report day, latest non-initial launch history with planned-date fallback; projects with recent launches remain even without current work — why: report counts and sections must use the same window.
