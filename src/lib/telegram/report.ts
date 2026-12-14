@@ -5,11 +5,6 @@ export const TELEGRAM_LIMIT = 4096;
 export function escapeHtml(text: string): string {
   return text.replace(/[\r\n]+/g, ' ').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
-function dateLabel(date: string | null): string {
-  if (!date) return 'дата не указана';
-  const [year, month, day] = date.slice(0, 10).split('-');
-  return year && month && day ? `${day}.${month}` : 'дата не указана';
-}
 export function reportDate(now: Date): string {
   const parts = new Intl.DateTimeFormat('en', { timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
   const value = (type: string) => parts.find(p => p.type === type)?.value ?? '';
@@ -17,6 +12,10 @@ export function reportDate(now: Date): string {
 }
 function sortDate(a: string | null, b: string | null): number { return (a ?? '9999').localeCompare(b ?? '9999'); }
 export function buildReport(projects: ReportProject[], letters: ReportLetter[], history: StatusChange[], day: string) {
+  // Seven calendar days including the report day, using Moscow launch dates.
+  const start = new Date(`${day}T00:00:00Z`);
+  start.setUTCDate(start.getUTCDate() - 6);
+  const firstDay = start.toISOString().slice(0, 10);
   const actualDates = new Map<string, string>();
   for (const change of history) {
     if (change.is_initial || change.to_status !== 'Запущено') continue;
@@ -29,16 +28,19 @@ export function buildReport(projects: ReportProject[], letters: ReportLetter[], 
     const group = real.filter(l => l.project_id === project.id);
     const work = group.filter(l => l.status !== 'Запущено' && l.status !== 'На стопе')
       .sort((a, b) => sortDate(a.launch_date, b.launch_date) || a.subject.localeCompare(b.subject, 'ru'));
-    if (!work.length) continue;
     const launchedDate = (l: ReportLetter) => {
       const actual = actualDates.get(l.id);
       return actual ? reportDate(new Date(actual)) : l.launch_date;
     };
-    const launched = group.filter(l => l.status === 'Запущено').sort((a, b) => sortDate(launchedDate(a), launchedDate(b)) || a.subject.localeCompare(b.subject, 'ru'));
+    const launched = group.filter(l => {
+      const date = launchedDate(l);
+      return l.status === 'Запущено' && date !== null && date >= firstDay && date <= day;
+    }).sort((a, b) => sortDate(launchedDate(a), launchedDate(b)) || a.subject.localeCompare(b.subject, 'ru'));
+    if (!work.length && !launched.length) continue;
     const lines = [`<b>${escapeHtml(project.name)}</b> — запущено ${launched.length} писем, в работе ${work.length}.`];
-    if (launched.length) lines.push('Запущено:', ...launched.map((l, i) => `${i + 1}. ${escapeHtml(l.subject)} (${dateLabel(launchedDate(l))})`));
-    lines.push('В работе:', ...work.map((l, i) => `${i + 1}. «${escapeHtml(l.subject)}» (${escapeHtml(l.status)}, ${l.launch_date ? `дата запуска ${dateLabel(l.launch_date)}` : 'дата не указана'})`));
-    blocks.push(lines.join('\n'));
+    if (launched.length) lines.push('За последние 7 дней запущено:', ...launched.map(l => `"${escapeHtml(l.subject)}"`));
+    lines.push('В работе:', ...work.map(l => `«${escapeHtml(l.subject)}» (${escapeHtml(l.status)})`));
+    blocks.push(lines.join('\n\n'));
   }
   const header = `Рассылки на ${day.split('-').reverse().join('.')}`;
   return { header, blocks, text: [header, ...(blocks.length ? blocks : ['Нет писем в работе.'])].join('\n\n') };
@@ -66,10 +68,10 @@ function splitProject(block: string): string[] {
   let section = '';
   const next = () => {
     parts.push(current);
-    current = `${heading}\n(продолжение)${section ? `\n${section}` : ''}`;
+    current = `${heading}\n\n(продолжение)${section ? `\n\n${section}\n` : ''}`;
   };
   for (const line of lines) {
-    if (line === 'Запущено:' || line === 'В работе:') section = line;
+    if (line === 'За последние 7 дней запущено:' || line === 'В работе:') section = line;
     if (current.length + line.length + 1 <= TELEGRAM_LIMIT) { current += `\n${line}`; continue; }
     next();
     // Never split an HTML entity or a Unicode code point in a long subject.
