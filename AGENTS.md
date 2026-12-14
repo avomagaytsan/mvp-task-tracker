@@ -41,6 +41,7 @@ use the editor.
 - Telegram report formatting stays in a pure tested module; authenticated TanStack functions check the caller's database role before loading privileged helpers, and public bot/scheduler handlers validate their own secrets — why: private reports must not depend on UI-only authorization.
 - Digest claims use renewable, owner-fenced database leases and persist immutable message chunks plus confirmed IDs; retry continues the same record — why: parallel invocations must not overwrite progress or resend confirmed parts.
 - Telegram credentials are server-only runtime bindings, not browser settings — why: Supabase function secrets are not automatically available to the app server.
+- Telegram webhook origin comes from server runtime PUBLIC_APP_URL; validate it in the pure config helper, and expose only token presence to managers — why: published domains may change and secrets must stay server-only.
 - Telegram reports are on demand only (bot /report); no scheduled daily route — why: owner decided against automatic daily sending.
 
 - Telegram weekly launch filtering uses seven Moscow calendar dates including the report day, latest non-initial launch history with planned-date fallback; projects with recent launches remain even without current work — why: report counts and sections must use the same window.

@@ -6,17 +6,19 @@ export const getTelegramState = createServerFn({ method: 'POST' }).middleware([r
   if (error || role.role !== 'manager') throw new Error('Нет доступа к отчётам');
   const { data: profile, error: profileError } = await context.supabase.from('profiles').select('telegram_chat_id').eq('id', context.userId).single();
   if (profileError) throw new Error(profileError.message);
-  return { connected: profile.telegram_chat_id !== null, configured: Boolean(process.env['TELEGRAM_BOT_TOKEN']) };
+  const { isTelegramConfigured } = await import('./telegram.server');
+  return { connected: profile.telegram_chat_id !== null, configured: isTelegramConfigured() };
 });
 export const connectTelegram = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const { data: role, error } = await context.supabase.from('user_roles').select('role').eq('user_id', context.userId).single();
   if (error || role.role !== 'manager') throw new Error('Нет доступа к отчётам');
-  const { telegramCall, hash, webhookSecret, WEBHOOK_URL } = await import('./telegram.server');
+  const { telegramCall, hash, webhookSecret, getWebhookUrl } = await import('./telegram.server');
+  const url = getWebhookUrl();
   const bot = z.object({ username: z.string().regex(/^\w+$/) }).parse(await telegramCall('getMe', {}));
   // Register only once the published webhook is reachable, never a private preview URL.
-  const reachable = await fetch(WEBHOOK_URL, { signal: AbortSignal.timeout(8000) }).then(async r => r.ok && (await r.text()) === 'telegram-webhook-ready').catch(() => false);
+  const reachable = await fetch(url, { signal: AbortSignal.timeout(8000) }).then(async r => r.ok && (await r.text()) === 'telegram-webhook-ready').catch(() => false);
   if (!reachable) throw new Error('Сначала опубликуйте приложение: адрес Telegram ещё недоступен.');
-  await telegramCall('setWebhook', { url: WEBHOOK_URL, secret_token: await webhookSecret(), allowed_updates: ['message'] });
+  await telegramCall('setWebhook', { url, secret_token: await webhookSecret(), allowed_updates: ['message'] });
   const code = crypto.randomUUID().replaceAll('-', '');
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
   const { error: deleteError } = await supabaseAdmin.from('telegram_link_codes').delete().eq('profile_id', context.userId);

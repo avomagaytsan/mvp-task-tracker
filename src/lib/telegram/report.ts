@@ -13,6 +13,12 @@ export function projectDates(from: string | null, to: string | null = null): str
 }
 export type StatusChange = { letter_id: string; to_status: string; changed_at: string; is_initial: boolean };
 export const TELEGRAM_LIMIT = 4096;
+export function letterCount(count: number): string {
+  const lastTwo = count % 100;
+  const last = count % 10;
+  const noun = lastTwo >= 11 && lastTwo <= 14 ? 'писем' : last === 1 ? 'письмо' : last >= 2 && last <= 4 ? 'письма' : 'писем';
+  return `${count} ${noun}`;
+}
 export function escapeHtml(text: string): string {
   return text.replace(/[\r\n]+/g, ' ').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
@@ -57,14 +63,14 @@ export function buildReport(projects: ReportProject[], letters: ReportLetter[], 
     totalLaunched += launched.length;
     totalWork += work.length;
     const dates = projectDates(project.date_from, project.date_to ?? null);
-    const lines = [`<b>${escapeHtml(project.name)}</b>${dates ? ` (${dates})` : ''} — запущено ${launched.length} писем, в работе ${work.length}.`];
+    const lines = [`<b>${escapeHtml(project.name)}</b>${dates ? ` (${dates})` : ''}: запущено ${letterCount(launched.length)}, в работе ${letterCount(work.length)}.`];
     if (launched.length) lines.push('За последние 7 дней запущено:', launched.map(l => `"${escapeHtml(l.subject)}"`).join('\n'));
     lines.push('В работе:');
     if (work.length) lines.push(work.map(l => `«${escapeHtml(l.subject)}» (${escapeHtml(l.status)})`).join('\n'));
     blocks.push(lines.join('\n\n'));
   }
   const header = `Рассылки на ${day.split('-').reverse().join('.')}`;
-  const footer = `Всего запущено за последние 7 дней ${totalLaunched} писем, в работе ${totalWork} писем`;
+  const footer = `Итого за неделю запущено ${letterCount(totalLaunched)}, в работе ${letterCount(totalWork)}`;
   return { header, blocks, footer, text: [header, ...(blocks.length ? blocks : ['Нет писем в работе.']), footer].join('\n\n') };
 }
 export function splitReport(header: string, blocks: string[], footer = ''): string[] {

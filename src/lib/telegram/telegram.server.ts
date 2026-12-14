@@ -2,7 +2,13 @@ import { z } from 'zod';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { buildReport, reportDate, splitReport, type ReportLetter, type ReportProject, type StatusChange } from './report';
 import type { Tables, TablesUpdate } from '@/integrations/supabase/types';
-export const WEBHOOK_URL = 'https://project--6d9c921f-aef8-4ee5-a170-5815a30d9653.lovable.app/api/public/telegram/webhook';
+import { webhookUrl } from './config';
+export function getWebhookUrl(): string {
+  return webhookUrl(process.env['PUBLIC_APP_URL']);
+}
+export function isTelegramConfigured(): boolean {
+  return Boolean(process.env['TELEGRAM_BOT_TOKEN']?.trim());
+}
 export function secureEqual(a: string, b: string): boolean {
   let difference = a.length ^ b.length;
   for (let i = 0; i < Math.max(a.length, b.length); i++) difference |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
