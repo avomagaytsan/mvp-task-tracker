@@ -38,8 +38,9 @@ export function buildReport(projects: ReportProject[], letters: ReportLetter[], 
     }).sort((a, b) => sortDate(launchedDate(a), launchedDate(b)) || a.subject.localeCompare(b.subject, 'ru'));
     if (!work.length && !launched.length) continue;
     const lines = [`<b>${escapeHtml(project.name)}</b> — запущено ${launched.length} писем, в работе ${work.length}.`];
-    if (launched.length) lines.push('За последние 7 дней запущено:', ...launched.map(l => `"${escapeHtml(l.subject)}"`));
-    lines.push('В работе:', ...work.map(l => `«${escapeHtml(l.subject)}» (${escapeHtml(l.status)})`));
+    if (launched.length) lines.push('За последние 7 дней запущено:', launched.map(l => `"${escapeHtml(l.subject)}"`).join('\n'));
+    lines.push('В работе:');
+    if (work.length) lines.push(work.map(l => `«${escapeHtml(l.subject)}» (${escapeHtml(l.status)})`).join('\n'));
     blocks.push(lines.join('\n\n'));
   }
   const header = `Рассылки на ${day.split('-').reverse().join('.')}`;

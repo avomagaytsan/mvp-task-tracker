@@ -14,9 +14,9 @@ describe('Telegram reports', () => {
       { letter_id: 'actual', to_status: 'Запущено', changed_at: '2026-12-01T10:00:00Z', is_initial: true },
       { letter_id: 'actual', to_status: 'Запущено', changed_at: '2026-12-10T10:00:00Z', is_initial: false },
       { letter_id: 'actual', to_status: 'Запущено', changed_at: '2026-12-13T10:00:00Z', is_initial: false },
-    ], '2026-12-14'); expect(r.text).toContain('"fallback"\n\n"actual"');
+    ], '2026-12-14'); expect(r.text).toContain('"fallback"\n"actual"');
   });
-  it('sorts work by launch_date with undated last without printing dates or numbering', () => { const r = buildReport(projects, [letter('undated', { launch_date: null }), letter('later'), letter('first', { launch_date: '2026-12-10' })], [], '2026-12-14'); expect(r.text).toContain('«first» (Проект)\n\n«later» (Проект)\n\n«undated» (Проект)'); });
+  it('sorts work by launch_date with undated last without printing dates or numbering', () => { const r = buildReport(projects, [letter('undated', { launch_date: null }), letter('later'), letter('first', { launch_date: '2026-12-10' })], [], '2026-12-14'); expect(r.text).toContain('«first» (Проект)\n«later» (Проект)\n«undated» (Проект)'); });
   it('omits empty launched section and escapes HTML', () => { const r = buildReport([{ id: 'a', name: '<Проект>' }], [letter('<Тема>&')], [], '2026-12-14'); expect(r.text).not.toContain('За последние 7 дней запущено:'); expect(r.text).toContain('&lt;Тема&gt;&amp;'); expect(r.text).toContain('<b>&lt;Проект&gt;</b>'); expect(r.text).toMatch(/^Рассылки на 14.12.2026/); });
   it('splits at project boundaries and never exceeds 4096', () => { const blocks = ['a'.repeat(3000), 'b'.repeat(3000)]; const chunks = splitReport('Рассылки', blocks); expect(chunks).toHaveLength(2); for (const block of blocks) expect(chunks.join('\n\n')).toContain(block); expect(chunks.every(c => c.length <= 4096)).toBe(true); });
   it('splits a project over 4096 with a repeated title', () => { const chunks = splitReport('Рассылки', [`<b>Проект</b> — запущено 0 писем, в работе 1.\nВ работе:\n${'a'.repeat(5000)}`]); expect(chunks.length).toBeGreaterThan(1); expect(chunks.every(c => c.length <= 4096)).toBe(true); expect(chunks.at(-1)).toContain('<b>Проект</b>'); expect(chunks.at(-1)).toContain('(продолжение)'); });
@@ -40,9 +40,15 @@ describe('Telegram reports', () => {
     ], '2026-12-14');
     expect(r.text).toContain('запущено 1 писем'); expect(r.text).toContain('"recent"'); expect(r.text).not.toContain('"old"');
   });
-  it('separates headings, sections, entries and projects with blank lines', () => {
+  it('separates headings, sections and projects with blank lines', () => {
     const r = buildReport(projects, [letter('done', { status: 'Запущено' }), letter('active'), letter('other', { project_id: 'b' })], [], '2026-12-14');
     expect(r.text).toBe('Рассылки на 14.12.2026\n\n<b>Альфа</b> — запущено 1 писем, в работе 1.\n\nЗа последние 7 дней запущено:\n\n"done"\n\nВ работе:\n\n«active» (Проект)\n\n<b>Бета</b> — запущено 0 писем, в работе 1.\n\nВ работе:\n\n«other» (Проект)');
+  });
+  it('keeps subjects on consecutive lines in both sections, including delivered chunks', () => {
+    const r = buildReport(projects, [letter('done1', { status: 'Запущено' }), letter('done2', { status: 'Запущено' }), letter('active1'), letter('active2')], [], '2026-12-14');
+    const expected = 'Рассылки на 14.12.2026\n\n<b>Альфа</b> — запущено 2 писем, в работе 2.\n\nЗа последние 7 дней запущено:\n\n"done1"\n"done2"\n\nВ работе:\n\n«active1» (Проект)\n«active2» (Проект)';
+    expect(r.text).toBe(expected);
+    expect(splitReport(r.header, r.blocks)).toEqual([expected]);
   });
   it('omits projects with only old launches', () => { expect(buildReport(projects, [letter('old', { status: 'Запущено', launch_date: '2026-12-07' })], [], '2026-12-14').blocks).toEqual([]); });
   it('repeats weekly section in oversized launch blocks', () => {
