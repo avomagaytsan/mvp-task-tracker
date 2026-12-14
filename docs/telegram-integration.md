@@ -105,7 +105,7 @@ GRANT EXECUTE ON FUNCTION public.claim_digest(uuid) TO service_role;
 
 ```typescript
 export type ReportLetter = { id: string; project_id: string | null; subject: string; status: string; launch_date: string | null; is_demo: boolean };
-export type ReportProject = { id: string; name: string };
+export type ReportProject = { id: string; name: string; date_from: string | null };
 export type StatusChange = { letter_id: string; to_status: string; changed_at: string; is_initial: boolean };
 export const TELEGRAM_LIMIT = 4096;
 export function escapeHtml(text: string): string {
@@ -117,6 +117,10 @@ export function reportDate(now: Date): string {
   return `${value('year')}-${value('month')}-${value('day')}`;
 }
 function sortDate(a: string | null, b: string | null): number { return (a ?? '9999').localeCompare(b ?? '9999'); }
+// Projects run in event-date order, earliest first; projects without a date go last.
+function projectOrder(a: ReportProject, b: ReportProject): number {
+  return sortDate(a.date_from, b.date_from) || a.name.localeCompare(b.name, 'ru');
+}
 export function buildReport(projects: ReportProject[], letters: ReportLetter[], history: StatusChange[], day: string) {
   // Seven calendar days including the report day, using Moscow launch dates.
   const start = new Date(`${day}T00:00:00Z`);
@@ -130,7 +134,9 @@ export function buildReport(projects: ReportProject[], letters: ReportLetter[], 
   }
   const real = letters.filter(l => !l.is_demo);
   const blocks: string[] = [];
-  for (const project of [...projects].sort((a, b) => a.name.localeCompare(b.name, 'ru'))) {
+  let totalLaunched = 0;
+  let totalWork = 0;
+  for (const project of [...projects].sort(projectOrder)) {
     const group = real.filter(l => l.project_id === project.id);
     const work = group.filter(l => l.status !== 'Запущено' && l.status !== 'На стопе')
       .sort((a, b) => sortDate(a.launch_date, b.launch_date) || a.subject.localeCompare(b.subject, 'ru'));
@@ -143,20 +149,25 @@ export function buildReport(projects: ReportProject[], letters: ReportLetter[], 
       return l.status === 'Запущено' && date !== null && date >= firstDay && date <= day;
     }).sort((a, b) => sortDate(launchedDate(a), launchedDate(b)) || a.subject.localeCompare(b.subject, 'ru'));
     if (!work.length && !launched.length) continue;
+    totalLaunched += launched.length;
+    totalWork += work.length;
     const lines = [`<b>${escapeHtml(project.name)}</b> — запущено ${launched.length} писем, в работе ${work.length}.`];
-    if (launched.length) lines.push('За последние 7 дней запущено:', ...launched.map(l => `"${escapeHtml(l.subject)}"`));
-    lines.push('В работе:', ...work.map(l => `«${escapeHtml(l.subject)}» (${escapeHtml(l.status)})`));
+    if (launched.length) lines.push('За последние 7 дней запущено:', launched.map(l => `"${escapeHtml(l.subject)}"`).join('\n'));
+    lines.push('В работе:');
+    if (work.length) lines.push(work.map(l => `«${escapeHtml(l.subject)}» (${escapeHtml(l.status)})`).join('\n'));
     blocks.push(lines.join('\n\n'));
   }
   const header = `Рассылки на ${day.split('-').reverse().join('.')}`;
-  return { header, blocks, text: [header, ...(blocks.length ? blocks : ['Нет писем в работе.'])].join('\n\n') };
+  const footer = `Всего запущено за последние 7 дней ${totalLaunched} писем, в работе ${totalWork} писем`;
+  return { header, blocks, footer, text: [header, ...(blocks.length ? blocks : ['Нет писем в работе.']), footer].join('\n\n') };
 }
-export function splitReport(header: string, blocks: string[]): string[] {
+export function splitReport(header: string, blocks: string[], footer = ''): string[] {
   const chunks: string[] = [];
   let chunk = header;
-  for (const block of blocks.length ? blocks : ['Нет писем в работе.']) {
-    const parts = splitProject(block);
-    for (const part of parts) {
+  const parts = [...(blocks.length ? blocks : ['Нет писем в работе.']), ...(footer ? [footer] : [])];
+  for (const block of parts) {
+    const pieces = splitProject(block);
+    for (const part of pieces) {
       if (chunk.length + part.length + 2 > TELEGRAM_LIMIT) { chunks.push(chunk); chunk = part; }
       else chunk += `\n\n${part}`;
     }
@@ -191,7 +202,6 @@ function splitProject(block: string): string[] {
   parts.push(current);
   return parts;
 }
-
 ```
 
 ### src/lib/telegram/telegram.server.ts
@@ -291,13 +301,13 @@ export async function sendDigest(id: string): Promise<{ status: 'sent' | 'failed
     let chunks = digest.message_chunks;
     if (!chunks.length) {
       const [projects, letters, history] = await Promise.all([
-        allRows<ReportProject>((a, b) => supabaseAdmin.from('projects').select('id, name').order('id').range(a, b)),
+        allRows<ReportProject>((a, b) => supabaseAdmin.from('projects').select('id, name, date_from').order('id').range(a, b)),
         allRows<ReportLetter>((a, b) => supabaseAdmin.from('letters').select('id, project_id, subject, status, launch_date, is_demo').eq('is_demo', false).order('id').range(a, b)),
         allRows<StatusChange>((a, b) => supabaseAdmin.from('letter_status_history').select('letter_id, to_status, changed_at, is_initial').eq('to_status', 'Запущено').eq('is_initial', false).order('id').range(a, b)),
       ]);
       const report = buildReport(projects, letters, history, digest.report_date);
       await write({ report_text: report.text });
-      chunks = splitReport(report.header, report.blocks);
+      chunks = splitReport(report.header, report.blocks, report.footer);
       await write({ message_chunks: chunks });
     }
     for (const text of chunks.slice(sentIds.length)) {
