@@ -110,9 +110,9 @@ const MONTHS = ['января','февраля','марта','апреля','м�
 // Event dates in parentheses: «15 декабря 2026», «3–5 марта 2027», «30 мая – 2 июня 2027».
 export function projectDates(from: string | null, to: string | null = null): string {
   if (!from) return '';
-  const [y1, m1, d1] = from.split('-').map(Number);
+  const [y1 = 0, m1 = 1, d1 = 0] = from.split('-').map(Number);
   if (!to || to === from) return `${d1} ${MONTHS[m1 - 1]} ${y1}`;
-  const [y2, m2, d2] = to.split('-').map(Number);
+  const [y2 = 0, m2 = 1, d2 = 0] = to.split('-').map(Number);
   if (y1 !== y2) return `${d1} ${MONTHS[m1 - 1]} ${y1} – ${d2} ${MONTHS[m2 - 1]} ${y2}`;
   if (m1 !== m2) return `${d1} ${MONTHS[m1 - 1]} – ${d2} ${MONTHS[m2 - 1]} ${y2}`;
   return `${d1}–${d2} ${MONTHS[m2 - 1]} ${y2}`;
