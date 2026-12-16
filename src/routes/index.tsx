@@ -374,7 +374,7 @@ function Index() {
         </AlertDialogContent>
       </AlertDialog>
       <AlertDialog open={!!vac} onOpenChange={(o) => !o && setVac(null)}>
-        <AlertDialogContent>
+        <AlertDialogContent className="max-w-[calc(100vw-2rem)] grid-cols-[minmax(0,1fr)] rounded-lg sm:max-w-xl">
           <AlertDialogHeader>
             <AlertDialogTitle>Исполнитель в отпуске</AlertDialogTitle>
             <AlertDialogDescription>
@@ -382,8 +382,8 @@ function Index() {
               {vacPick?.suggested ? `Система предлагает сменить исполнителя на: ${vacPick.suggested.name}. У этого сотрудника наименьшая загрузка (${vacPick.candidates[0]?.load ?? 0}) среди тех, кто свободен в этот день.` : assignFail ? "Не удалось загрузить данные для подбора исполнителя." : "Свободных исполнителей на эту дату нет."}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Не менять срок</AlertDialogCancel>
+          <AlertDialogFooter className="gap-2 sm:flex-wrap sm:space-x-0">
+            <AlertDialogCancel className="mt-0">Не менять срок</AlertDialogCancel>
             <Button variant="outline" disabled={!online || quick.isPending} onClick={() => { if (vac) quick.mutate({ id: vac.letter.id, patch: { launch_date: vac.date } }); setVac(null); }}>Оставить исполнителя</Button>
             {vacPick?.suggested && <AlertDialogAction disabled={!online || quick.isPending} onClick={() => { if (vac && vacPick.suggested) quick.mutate({ id: vac.letter.id, from_id: vac.letter.assignee_id, is_demo: vac.letter.is_demo, patch: { launch_date: vac.date, assignee_id: vacPick.suggested.id } }); setVac(null); }}>Назначить: {vacPick.suggested.name}</AlertDialogAction>}
           </AlertDialogFooter>
