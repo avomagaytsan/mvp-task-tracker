@@ -45,3 +45,5 @@ use the editor.
 - Telegram reports are on demand only (bot /report); no scheduled daily route — why: owner decided against automatic daily sending.
 
 - Telegram weekly launch filtering uses seven Moscow calendar dates including the report day, latest non-initial launch history with planned-date fallback; projects with recent launches remain even without current work — why: report counts and sections must use the same window.
+- Letter subject, launch date and deletion history (public.letter_change_history, no FK to letters so deletion records survive) is written only by the SECURITY DEFINER trigger log_letter_change; rules for inline edits live in the pure src/lib/letter-edit.ts and the vacation warning reuses suggestAssignee unchanged — why: history must not be forgeable, and the list must not grow a second picker.
+- Field hints use the shared Hint component with texts in HINTS (src/components/hint.tsx); the first-visit guide is tracked per account in public.guide_views (own-row insert/select only), not in browser storage — why: one wording per term, and "seen once" must follow the user across devices.
