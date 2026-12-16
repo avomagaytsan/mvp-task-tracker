@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { SignOutButton } from "./auth-gate";
+import { HowItWorks } from "./how-it-works";
 import { useIsManager } from "@/hooks/use-is-manager";
 
 const items = [
@@ -35,7 +36,7 @@ export function SiteHeader() {
               {i.label}
             </Link>
           ))}
-          <span className="flex shrink-0 items-center pl-2"><SignOutButton /></span>
+          <span className="flex shrink-0 items-center gap-5 pl-2"><HowItWorks /><SignOutButton /></span>
         </nav>
       </div>
     </header>

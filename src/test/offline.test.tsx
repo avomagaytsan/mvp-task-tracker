@@ -14,6 +14,7 @@ vi.mock("sonner", () => ({ toast: { error: mocks.error, success: mocks.success }
 vi.mock("@/hooks/use-is-manager", () => ({ useMyRole: () => ({ data: "manager", isLoading: false }), useIsManager: () => true, useIsTester: () => false }));
 vi.mock("@/lib/events", () => ({ logEvent: vi.fn() }));
 vi.mock("@/components/status-history", () => ({ StatusHistory: () => null }));
+vi.mock("@/components/deleted-letters", () => ({ DeletedLetters: () => null }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   from: () => ({
     select: () => {

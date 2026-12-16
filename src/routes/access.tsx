@@ -1,3 +1,4 @@
+import { Hint, HINTS } from "@/components/hint";
 import { useOnlineStatus } from "@/hooks/use-online-status";
 import { assertOnline, mutationErrorMessage, RightsError } from "@/lib/mutation-errors";
 import { createFileRoute } from "@tanstack/react-router";
@@ -69,7 +70,7 @@ function AccessPage() {
       <div className="mt-6 overflow-x-auto rounded-lg border border-border bg-card">
         {isLoading || !data ? <p className="p-8 text-center text-muted-foreground">Загрузка…</p> : (
           <table className="w-full text-sm">
-            <thead><tr className="border-b border-border text-left text-muted-foreground"><th className="p-3 font-medium">Почта</th><th className="p-3 font-medium">Роль</th><th className="p-3 font-medium">Сотрудник</th><th className="p-3 font-medium">Telegram</th></tr></thead>
+            <thead><tr className="border-b border-border text-left text-muted-foreground"><th className="p-3 font-medium">Почта</th><th className="p-3 font-medium"><span className="flex items-center gap-1">Роль<Hint label="Роль">{HINTS.role}</Hint></span></th><th className="p-3 font-medium">Сотрудник</th><th className="p-3 font-medium">Telegram</th></tr></thead>
             <tbody>
               {data.users.map((u) => (
                 <tr key={u.id} className="border-b border-border last:border-0">

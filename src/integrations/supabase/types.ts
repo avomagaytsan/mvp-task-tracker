@@ -147,6 +147,30 @@ export type Database = {
           },
         ]
       }
+      guide_views: {
+        Row: {
+          seen_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          seen_at?: string
+          user_id?: string
+        }
+        Update: {
+          seen_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "guide_views_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       letter_change_history: {
         Row: {
           changed_at: string
@@ -342,7 +366,6 @@ export type Database = {
           created_at: string
           email: string
           employee_id: string | null
-          guide_seen_at: string | null
           id: string
           telegram_chat_id: number | null
           updated_at: string
@@ -352,7 +375,6 @@ export type Database = {
           created_at?: string
           email?: string
           employee_id?: string | null
-          guide_seen_at?: string | null
           id: string
           telegram_chat_id?: number | null
           updated_at?: string
@@ -361,7 +383,6 @@ export type Database = {
           created_at?: string
           email?: string
           employee_id?: string | null
-          guide_seen_at?: string | null
           id?: string
           telegram_chat_id?: number | null
           updated_at?: string
@@ -692,7 +713,6 @@ export type Database = {
           isSetofReturn: true
         }
       }
-      mark_guide_seen: { Args: Record<PropertyKey, never>; Returns: undefined }
     }
     Enums: {
       app_role: "manager" | "employee" | "none" | "tester"

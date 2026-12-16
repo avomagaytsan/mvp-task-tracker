@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useIsManager } from "@/hooks/use-is-manager";
 import { STATUS_COLORS } from "@/lib/assign";
+import { Hint, HINTS } from "@/components/hint";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({ meta: [{ title: "Настройки · Трекер рассылок" }, { name: "description", content: "Веса статусов писем" }, { property: "og:title", content: "Настройки · Трекер рассылок" }, { property: "og:description", content: "Веса статусов писем" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -49,8 +50,9 @@ function SettingsPage() {
       <div className="mt-6 rounded-lg border border-border bg-card">
         {isLoading ? <p className="p-8 text-center text-muted-foreground">Загрузка…</p> : (
           <ul>
+            <li className="flex items-center justify-between gap-4 bg-muted/50 px-3 py-2 text-sm font-medium text-muted-foreground"><span>Статус</span><span className="flex items-center gap-1">Вес статуса<Hint label="Вес статуса">{HINTS.weight}</Hint></span></li>
             {data.map((r, i) => (
-              <li key={r.status} className={`flex items-center justify-between gap-4 p-3 ${i ? "border-t border-border" : ""}`}>
+              <li key={r.status} className={`flex items-center justify-between gap-4 p-3 border-t border-border`}>
                 <span className="flex min-w-0 items-center gap-2"><span className="h-3 w-3 shrink-0 rounded-full" style={{ background: STATUS_COLORS[r.status] }} /><span className="truncate">{r.status}</span></span>
                 {isManager
                   ? <Input aria-label={`Вес: ${r.status}`} type="number" min={0} max={5} className="w-20 shrink-0" value={vals[r.status] ?? r.weight} onChange={(e) => setVals({ ...vals, [r.status]: Math.max(0, Math.min(5, Number(e.target.value) || 0)) })} />

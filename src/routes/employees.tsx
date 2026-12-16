@@ -1,3 +1,4 @@
+import { Hint, HINTS } from "@/components/hint";
 import { toast } from "sonner";
 import { useOnlineStatus } from "@/hooks/use-online-status";
 import { assertOnline, mutationErrorMessage, RightsError } from "@/lib/mutation-errors";
@@ -97,7 +98,7 @@ function EmployeesPage() {
           : (
           <table className="w-full text-sm">
             <thead className="bg-muted text-left text-muted-foreground">
-              <tr><th className="w-20 p-3" /><th className="p-3 font-medium">Имя</th><th className="p-3 font-medium">Роль</th><th className="p-3 font-medium">Отпуска</th><th className="p-3" /></tr>
+              <tr><th className="w-20 p-3" /><th className="p-3 font-medium">Имя</th><th className="p-3 font-medium"><span className="flex items-center gap-1">Роль<Hint label="Роль">{HINTS.role}</Hint></span></th><th className="p-3 font-medium">Отпуска</th><th className="p-3" /></tr>
             </thead>
             <tbody>
               {data.map((e, i) => (
@@ -124,8 +125,8 @@ function EmployeesPage() {
           {draft && (
             <form id="emp-form" className="grid gap-4" onSubmit={(ev) => { ev.preventDefault(); if (online && !save.isPending && draft.name.trim() && !badDates && !incomplete) save.mutate(draft); }}>
               <div className="grid gap-2"><Label htmlFor="emp-name">Имя</Label><Input id="emp-name" required value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></div>
-              <div className="grid gap-2"><Label htmlFor="emp-role">Роль</Label><Input id="emp-role" value={draft.role} onChange={(e) => setDraft({ ...draft, role: e.target.value })} /></div>
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.is_demo} disabled={isTester} onChange={(e) => setDraft({ ...draft, is_demo: e.target.checked })} className="size-4 accent-primary" />Учебная запись</label>
+              <div className="grid gap-2"><div className="flex items-center gap-1"><Label htmlFor="emp-role">Роль</Label><Hint label="Роль">{HINTS.role}</Hint></div><Input id="emp-role" value={draft.role} onChange={(e) => setDraft({ ...draft, role: e.target.value })} /></div>
+              <div className="flex items-center gap-1"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.is_demo} disabled={isTester} onChange={(e) => setDraft({ ...draft, is_demo: e.target.checked })} className="size-4 accent-primary" />Учебная запись</label><Hint label="Учебная запись">{HINTS.demo}</Hint></div>
               <div className="grid gap-2">
                 <span className="text-sm font-medium">Отпуска</span>
                 {draft.vacations.length === 0 && <p className="text-sm text-muted-foreground">Отпусков пока нет</p>}

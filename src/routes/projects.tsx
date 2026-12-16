@@ -1,3 +1,4 @@
+import { Hint, HINTS } from "@/components/hint";
 import { useOnlineStatus } from "@/hooks/use-online-status";
 import { assertOnline, mutationErrorMessage, RightsError, isNetworkError } from "@/lib/mutation-errors";
 import { createFileRoute } from "@tanstack/react-router";
@@ -131,7 +132,7 @@ function ProjectsPage() {
               <div className="grid gap-2"><Label htmlFor="proj-name">Название</Label><Input id="proj-name" required value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></div>
               <div className="grid gap-2"><Label htmlFor="proj-short">Аббревиатура</Label><Input id="proj-short" maxLength={20} value={draft.short_name} onChange={(e) => setDraft({ ...draft, short_name: e.target.value })} /></div>
               <div className="grid gap-2"><Label htmlFor="proj-city">Город</Label><Input id="proj-city" value={draft.city} onChange={(e) => setDraft({ ...draft, city: e.target.value })} /></div>
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.is_demo} disabled={isTester} onChange={(e) => setDraft({ ...draft, is_demo: e.target.checked })} className="size-4 accent-primary" />Учебная запись</label>
+              <div className="flex items-center gap-1"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.is_demo} disabled={isTester} onChange={(e) => setDraft({ ...draft, is_demo: e.target.checked })} className="size-4 accent-primary" />Учебная запись</label><Hint label="Учебная запись">{HINTS.demo}</Hint></div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="grid gap-2"><Label htmlFor="proj-from">Начало</Label><Input id="proj-from" type="date" value={draft.date_from} onChange={(e) => setDraft({ ...draft, date_from: e.target.value })} /></div>
                 <div className="grid gap-2"><Label htmlFor="proj-to">Окончание</Label><Input id="proj-to" type="date" value={draft.date_to} onChange={(e) => setDraft({ ...draft, date_to: e.target.value })} /></div>
