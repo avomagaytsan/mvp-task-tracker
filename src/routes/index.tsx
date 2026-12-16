@@ -374,7 +374,7 @@ function Index() {
         </AlertDialogContent>
       </AlertDialog>
       <AlertDialog open={!!vac} onOpenChange={(o) => !o && setVac(null)}>
-        <AlertDialogContent className="max-w-[calc(100vw-2rem)] grid-cols-[minmax(0,1fr)] rounded-lg sm:max-w-xl">
+        <AlertDialogContent className="sm:max-w-xl">
           <AlertDialogHeader>
             <AlertDialogTitle>Исполнитель в отпуске</AlertDialogTitle>
             <AlertDialogDescription>
