@@ -147,6 +147,51 @@ export type Database = {
           },
         ]
       }
+      letter_change_history: {
+        Row: {
+          changed_at: string
+          changed_by: string | null
+          id: string
+          is_demo: boolean
+          kind: string
+          letter_id: string
+          new_value: string | null
+          old_value: string | null
+          subject: string
+        }
+        ComputedFields: never
+        Insert: {
+          changed_at?: string
+          changed_by?: string | null
+          id?: string
+          is_demo?: boolean
+          kind: string
+          letter_id: string
+          new_value?: string | null
+          old_value?: string | null
+          subject: string
+        }
+        Update: {
+          changed_at?: string
+          changed_by?: string | null
+          id?: string
+          is_demo?: boolean
+          kind?: string
+          letter_id?: string
+          new_value?: string | null
+          old_value?: string | null
+          subject?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "letter_change_history_changed_by_fkey"
+            columns: ["changed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       letter_status_history: {
         Row: {
           changed_at: string
@@ -297,6 +342,7 @@ export type Database = {
           created_at: string
           email: string
           employee_id: string | null
+          guide_seen_at: string | null
           id: string
           telegram_chat_id: number | null
           updated_at: string
@@ -306,6 +352,7 @@ export type Database = {
           created_at?: string
           email?: string
           employee_id?: string | null
+          guide_seen_at?: string | null
           id: string
           telegram_chat_id?: number | null
           updated_at?: string
@@ -314,6 +361,7 @@ export type Database = {
           created_at?: string
           email?: string
           employee_id?: string | null
+          guide_seen_at?: string | null
           id?: string
           telegram_chat_id?: number | null
           updated_at?: string
@@ -644,6 +692,7 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      mark_guide_seen: { Args: Record<PropertyKey, never>; Returns: undefined }
     }
     Enums: {
       app_role: "manager" | "employee" | "none" | "tester"
